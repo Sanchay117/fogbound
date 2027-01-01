@@ -304,6 +304,7 @@ export class FogLayer implements CustomLayerInterface {
 
   onAdd(map: GlMap, gl: WebGL2RenderingContext) {
     this.map = map;
+    this.progs.clear(); // it can be added again after the browser took the graphics away, and the old ones are gone then
     const N = 160;
     const verts: number[] = [];
     const idx: number[] = [];
@@ -467,6 +468,12 @@ export class Veil {
   private p: WebGLProgram | null = null;
   constructor(private canvas: HTMLCanvasElement) {
     this.gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true });
+    // The browser can take the graphics away and give them back. Without preventDefault it never gives them back.
+    canvas.addEventListener("webglcontextlost", (e) => (e.preventDefault(), (this.p = null)));
+    canvas.addEventListener("webglcontextrestored", () => this.build());
+    this.build();
+  }
+  private build() {
     const gl = this.gl;
     if (!gl) return;
     const p = gl.createProgram()!;

@@ -103,11 +103,22 @@ const map = new GlMap({
 });
 map.touchZoomRotate.disableRotation();
 map.on("error", (e) => oops("map", e.error));
-map.on("webglcontextlost", () => oops("map", new Error("The graphics card dropped the map")));
+map.on("webglcontextlost", () => {
+  oops("map", new Error("The graphics card dropped the map"));
+  // Phones do this when you switch apps. The map rebuilds itself afterwards, all but the fog, so that goes back in here.
+  map.once("style.load", () => {
+    if (map.getLayer("borders") && !map.getLayer("fog")) map.addLayer(fog, "borders");
+    for (const [id, data] of shown) setData(id, data);
+  });
+});
 map.setPadding(spacePad());
 map.getCanvas().after($("night"), $("sky")); // above the ground, below the lanterns, so those shine at night
 if (import.meta.env.DEV) Object.assign(window, { map, net, places, where, fog, sound, look: () => ({ view, drifting, flying, drops }) });
-const setData = (id: string, features: unknown[]) => (map.getSource(id) as unknown as { setData(d: unknown): void }).setData({ type: "FeatureCollection", features });
+const shown = new Map<string, unknown[]>(); // what each source holds, in case it changes while the map has no graphics
+const setData = (id: string, features: unknown[]) => {
+  shown.set(id, features);
+  if (map.style) (map.getSource(id) as unknown as { setData(d: unknown): void } | undefined)?.setData({ type: "FeatureCollection", features });
+};
 
 const ready = new Promise<void>((r) => map.once("style.load", () => r()));
 const halo = { "text-halo-color": "rgba(240,244,243,.92)", "text-halo-width": 1.6 };
