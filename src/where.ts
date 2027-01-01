@@ -123,5 +123,5 @@ export async function conditions(lat: number, lon: number): Promise<string | nul
   const there = new Date(Date.now() + d.utc_offset_seconds * 1000);
   const time = there.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).toLowerCase();
   const sky = SKY.find(([c]) => d.current.weather_code <= c)?.[1];
-  return [time, `${Math.round(d.current.temperature_2m)} °C`, sky, d.elevation > 30 ? `${Math.round(d.elevation).toLocaleString("en")} m up` : d.elevation < -5 ? `${Math.round(-d.elevation)} m below the sea` : ""].filter(Boolean).join(", ");
+  return [time, `${Math.round(d.current.temperature_2m)}\u00a0°C`, sky, d.elevation > 30 ? `${Math.round(d.elevation).toLocaleString("en")}\u00a0m\u00a0up` : d.elevation < -5 ? `${Math.round(-d.elevation)} m below the sea` : ""].filter(Boolean).join(", ");
 }

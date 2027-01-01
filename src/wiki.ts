@@ -17,8 +17,13 @@ async function read(title: string): Promise<Story> {
   const q = new URLSearchParams({ action: "query", prop: "extracts|pageimages", explaintext: "1", piprop: "thumbnail|name", pithumbsize: "800", titles: title, redirects: "1", format: "json", formatversion: "2", origin: "*" });
   const r = await fetch("https://en.wikipedia.org/w/api.php?" + q, { signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error(`Wikipedia answered ${r.status}`);
-  const page = ((await r.json()) as any).query?.pages?.[0];
+  const { pages, redirects } = ((await r.json()) as any).query ?? {};
+  const page = pages?.[0];
   const text: string = page?.extract ?? "";
+  // Some small places only lead to a list, or to the article of the town they are in. That isn't their story.
+  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`;
+  if (/^(This is a list|The following is a list|List of|[^.\n]{1,80} may (also )?refer to)/i.test(text) || (redirects?.length && !plain(text.slice(0, 700)).includes(plain(title.replace(/[,(].*/, "").trim())))) return { fact: null, about: "", photo: null, url };
   const intro = sentences(text.split(/\n==|\n/)[0]).map(tidy).filter((s) => s.length > 20);
   let about = intro[0] ?? "";
   if (about.length < 110 && intro[1]) about += " " + intro[1];
@@ -26,7 +31,7 @@ async function read(title: string): Promise<Story> {
   return {
     fact: rate(text)?.fact ?? null, about: about.length > 320 ? about.slice(0, about.lastIndexOf(" ", 310)) + "…" : about,
     photo: src && !/\.(svg|gif)/i.test(src) && !/map|locator|flag|logo/i.test(page.pageimage ?? "") ? { src, page: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(page.pageimage)}` } : null,
-    url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`,
+    url,
   };
 }
 

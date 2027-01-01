@@ -28,7 +28,8 @@ export class Card {
     who.append(el("i", "light"), mine && r.first ? "Discovered by you. First ever." : `Discovered by ${mine ? "you" : r.nick}.${r.visitors > 1 && !mine ? ` You are the ${nth(r.visitors)} person here.` : ""}`);
     const row = el("div", "links");
     const ground = el("button", "", "Photos from the ground");
-    row.append(ground, link(`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lat},${p.lon}`, "Street View"));
+    // Not a direct Street View link: five of nine places tried opened a black screen. Knowing where pictures exist needs a Google key.
+    row.append(ground, link(`https://www.google.com/maps/@?api=1&map_action=map&center=${p.lat},${p.lon}&zoom=15&basemap=satellite`, "Google Maps"));
     const strip = el("div", "strip");
     strip.hidden = true;
     const go = el("button", "go", "Keep exploring");
@@ -49,7 +50,8 @@ export class Card {
         fact.hidden = false;
       }
       if (s.about && s.about !== fact.textContent) about.textContent = s.about;
-      row.append(link(s.url, "Wikipedia"));
+      if (!s.about && !p.fact) about.textContent = "Nobody has written much about this one.";
+      else row.append(link(s.url, "Wikipedia"));
       if (!s.photo) return void pic.remove();
       const img = el("img");
       img.alt = `${p.name}, ${p.kind}`;
