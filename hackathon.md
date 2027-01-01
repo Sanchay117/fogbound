@@ -1,8 +1,11 @@
 # Fogbound: build log
 
+**Play it: https://fogbound-eta.vercel.app/** (no sign-up)
+
 The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
-## Jan 1, 2027, 4:26 pm IST: the backend is online
+## Jan 1, 2027, 4:26 pm IST: the game is online
+- The page is on Vercel, built from this repository.
 - Deployed to Convex cloud, with all 26,282 places loaded. The same 23 checks pass against a separate cloud copy, so nothing on the real planet was taken by a test.
 
 ## Jan 1, 2027, 4:23 pm IST: light enough for the free plan
@@ -59,4 +62,4 @@ The first version had squares 111 km wide and let you name them. It was pretty, 
 - Names are checked against a list of English swear words only.
 
 ## Not done yet
-- Hosting, and a test on a real phone.
+- A test on a real phone, and a picture for when the link is shared.
