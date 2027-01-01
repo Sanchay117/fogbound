@@ -74,6 +74,7 @@ export class VoiceBox {
   private paint() {
     if (this.gone || this.take) return;
     this.talking?.stop();
+    this.play = () => {};
     const { theirs, my } = this;
     this.box.className = "voice";
     if (this.draft) return this.paintDraft(this.draft);
@@ -104,6 +105,7 @@ export class VoiceBox {
         void this.net.complain(v.id).catch((e) => oops("voice", e, this.p));
         unkind(this.p, v.id);
         this.talking?.stop();
+        this.play = () => {}; // it may have been about to start by itself
         this.box.replaceChildren(el("p", "", "Thanks. We'll look at this one."));
       });
       more.append(report);
