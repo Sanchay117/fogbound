@@ -10,13 +10,23 @@ You drop through the fog at a random spot and land on the real satellite view. G
 
 (The clearing in the picture was drawn in for the picture. The real planet is as clear as its visitors have made it.)
 
-## Try it in a minute
-1. Open [the game](https://fogbound-eta.vercel.app/) and press **Drop me somewhere**.
-2. You drift along on your own, and the fog lifts around you. Drag the ground or use the arrow keys to steer.
-3. Tap a glint to head for it. When you reach it you get the story of the place, photos, the weather there right now, and who discovered it.
-4. Open it again in a second window, such as a private one. That counts as another person, so each window sees the other's lantern move, and the fog it clears.
+## For the judges
 
-Also there: **today's five** (the same five places for everyone on Earth, new at midnight UTC), 17 collections, postcards that land a friend at the same place, and following another person's lantern.
+**See it in two minutes**
+1. **Go straight to a real find:** [open this link](https://fogbound-eta.vercel.app/?at=1143307) and press **Take me there**. You land at Cuicuilco in Mexico and get its story, photos, the weather there right now, and who discovered it.
+2. **Find one yourself:** press **Keep exploring**, then **Drop somewhere else**. You drift along on your own. Drag the ground or use the arrow keys to steer, and tap a glint to head for it.
+3. **See that it is shared:** open [the game](https://fogbound-eta.vercel.app/) in a private window too, which counts as a second person. Tap the lantern with your first window's name on it. The second window now follows the first, live.
+
+**What to check, and where**
+
+| Question | Where to look |
+|---|---|
+| Is Convex really the backend? | [`convex/schema.ts`](convex/schema.ts) and [`convex/fog.ts`](convex/fog.ts) hold the planet. [`src/net.ts`](src/net.ts) is where the page watches it. |
+| Can somebody fake being first? | `discover` in [`convex/fog.ts`](convex/fog.ts) decides on the server. [`scripts/check-backend.ts`](scripts/check-backend.ts) tries to cheat it. What it can't stop is under [Limits](#limits). |
+| Is Sentry really running? | [`src/report.ts`](src/report.ts), and the **Wrong story?** button on every card. On the live page, filter the browser's network panel for `sentry` (an ad blocker may hide it). |
+| Is it new for Build Break? | The first commit is from January 1, 2027. The [build log](hackathon.md) follows it from there. |
+
+Also in the game: **today's five** (the same five places for everyone on Earth, new at midnight UTC), 17 collections, and postcards that land a friend at the same place.
 
 ## What Convex does
 Convex is the planet. Every page watches the same data, so a clearing, a find or a moving lantern shows up everywhere without a reload.
