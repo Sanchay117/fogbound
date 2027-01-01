@@ -38,7 +38,7 @@ Convex is the planet. Every page watches the same data, so a clearing, a find or
 Files: [`convex/schema.ts`](convex/schema.ts), [`convex/fog.ts`](convex/fog.ts), [`convex/names.ts`](convex/names.ts), and the page's side in [`src/net.ts`](src/net.ts).
 
 ## What Sentry does
-The stories come from Wikipedia, and some places lead to the wrong article. So every card has a **Wrong story?** button, and one tap sends the place and what is wrong with it to Sentry as feedback. Sentry also gets:
+The stories come from Wikipedia, and some places lead to the wrong article. So every card has a **Wrong story?** button, and two taps send the place and what is wrong with it to Sentry as feedback. Sentry also gets:
 
 - crashes, and the failures the game survives (Wikipedia, photos, weather, map pictures, Convex), once a visit each;
 - how long a drop and a photo gallery take, and frames per second by screen size.

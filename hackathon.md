@@ -43,8 +43,8 @@ A link to Google Street View opened a black screen at five of nine places, so it
 Photos, names and Sentry. Every find has up to 24 photos from its Wikipedia article and from
 Wikimedia Commons within 10 km. People can change their made-up name; names have their own
 small Convex table, so a change shows on every old find at once (`convex/names.ts`).
-Sentry gets crashes, survived failures, timings and frame rates, and one tap on "Wrong story?"
-sends a place with a wrong article, this game's known weak spot (`src/report.ts`).
+Sentry gets crashes, survived failures, timings and frame rates, and "Wrong story?" on a card
+sends a place with a wrong article in two taps, this game's known weak spot (`src/report.ts`).
 Tested against a stand-in server that recorded everything sent: no secret key, no nickname.
 
 ### 2027-01-01 - 9c2f20d

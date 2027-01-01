@@ -61,7 +61,7 @@ export function timed<T>(name: string, run: () => Promise<T>, facts: (r: T) => R
   });
 }
 
-/** One tap from a visitor: this place has something wrong with it. */
+/** From a visitor, in two taps: this place has something wrong with it. */
 export function wrongStory(p: Place, why: string) {
   const { wikidata, kind, article } = about(p);
   Sentry.captureFeedback({ message: `${p.name}: ${why}. https://en.wikipedia.org/wiki/${encodeURIComponent(article.replaceAll(" ", "_"))}`, source: "find card", tags: { part: "story", why, wikidata, kind } });
