@@ -155,7 +155,7 @@ function tally() {
     : "";
 }
 void loaded.then(tally);
-void net.start().then(showLamps).catch((e) => {
+void net.start().then(() => (showLamps(), showMe())).catch((e) => {
   oops("hello", e);
   $("tally").textContent = "Can't reach the others right now. Trying again…";
 });
@@ -191,14 +191,25 @@ net.onLatest((list) => {
 net.onLogbook((list) => {
   for (const f of list) mine.set(f.q, f);
   paintFinds();
-  $("finds").hidden = !list.length;
-  $("finds").textContent = list.length === 1 ? "1 find" : `${list.length} finds`;
+  showMe();
   paintSets();
   $("log-list").replaceChildren(...list.map((f) => entry(f, `${f.kind}, ${f.first ? "discovered by you" : `discovered by ${f.nick}`}`, () => {
     $<HTMLDialogElement>("log").close();
     void land(f.lat, f.lon);
   })));
 });
+/** Your name and how much you have found, in the corner. A press opens both. */
+function showMe() {
+  if (!net.me) return;
+  const n = mine.size;
+  const count = n ? `${n} ${n === 1 ? "find" : "finds"}` : "Change name";
+  $("finds").hidden = false;
+  $("me").textContent = net.me.nick;
+  $("count").textContent = count;
+  $("finds").setAttribute("aria-label", `You are ${net.me.nick}. ${n ? `${count}. See them, or change your name` : count}.`);
+  $("log-title").textContent = n ? "Your finds" : "Your name";
+  $("newest").hidden = !n;
+}
 const ONLY_FOUND = "You can only choose places somebody has found. Drop in to find new ones.";
 let hush = 0;
 function tell(text: string) {
@@ -761,7 +772,7 @@ function openLog(naming = false) {
   if (naming) box.select();
   else $("log").querySelector<HTMLElement>(".go")?.focus();
 }
-$("finds").onclick = () => openLog();
+$("finds").onclick = () => openLog(!mine.size);
 $("naming").onsubmit = async (e) => {
   e.preventDefault();
   const says = $("name-says");
@@ -769,7 +780,10 @@ $("naming").onsubmit = async (e) => {
   const problem = await net.rename($<HTMLInputElement>("name").value);
   says.textContent = problem ?? `Done. Everyone now sees “Discovered by ${net.me!.nick}”.`;
   says.classList.toggle("bad", !!problem);
-  if (!problem) card.renamed(net.me!.nick);
+  if (!problem) {
+    card.renamed(net.me!.nick);
+    showMe();
+  }
 };
 for (const ev of ["dragstart", "zoomstart"] as const)
   map.on(ev, (e) => {

@@ -81,7 +81,9 @@ body[data-view="chart"] :is(#drift, #who) { display: none; }
 #side > :hover { background: #fbfdfc; }
 #where { width: 100%; padding: 12px 10px 11px; line-height: 1.2; }
 #globe { display: block; width: 92px; height: 92px; margin: 0 auto 8px; }
-#finds { width: 100%; padding: 11px 10px; }
+#finds { width: 100%; padding: 10px 10px 11px; line-height: 1.2; }
+#finds b { display: block; font-weight: 650; overflow-wrap: anywhere; }
+#finds span { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; color: var(--ink-soft); }
 #sound { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
 #sound[aria-pressed="true"] .no, #sound[aria-pressed="false"] .yes { display: none; }
 body[data-view="space"] #where, #finds[hidden] { display: none; }
@@ -240,7 +242,8 @@ body:has(#card:not([hidden])) :is(#ground, #side) { opacity: 0; visibility: hidd
   #side { top: 12px; right: 12px; width: 88px; gap: 6px; }
   #where { padding: 8px 6px; font-size: 13px; }
   #globe { width: 62px; height: 62px; margin-bottom: 5px; }
-  #finds { padding: 9px 6px; font-size: 13px; }
+  #finds { padding: 8px 6px 9px; font-size: 13px; }
+  #finds span { font-size: 12px; }
   .lamp span { font-size: 13px; }
   #intro .tally { min-height: 2.8em; }
   #today { margin-top: 2px; padding: 6px 0; font-size: 16px; }
