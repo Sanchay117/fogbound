@@ -5,7 +5,7 @@ import { mutation, type QueryCtx } from "./_generated/server";
 import { need } from "./fog.ts";
 
 const EVERY_MS = 3000;
-const rude = new RegExpMatcher({ ...englishDataset.build(), ...englishRecommendedTransformers });
+export const rude = new RegExpMatcher({ ...englishDataset.build(), ...englishRecommendedTransformers });
 const TAKEN = /^(you|nobody|noone|everyone|somebody|anonymous|admin|moderator|fogbound|anearlierexplorer)$/;
 
 /** Looks up what people call themselves now, asking once for each person. */

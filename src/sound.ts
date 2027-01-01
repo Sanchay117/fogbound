@@ -2,6 +2,7 @@
 // Nothing to download, and it follows the real weather. Starts with the visitor's first press, as browsers ask.
 const KEY = "fogbound.sound";
 type Bed = { gain: GainNode; filter: BiquadFilterNode };
+export type Speaking = { stop: () => void; far: () => number; over: Promise<void> };
 export type Around = { wind: number; rain: number; snow: number; sea: number; high: boolean };
 
 export class Sound {
@@ -11,6 +12,8 @@ export class Sound {
   private bells: GainNode | null = null;
   private now: Around = { wind: 0, rain: 0, snow: 0, sea: 0, high: true };
   private noise: AudioBuffer | null = null;
+  private mouth: AudioContext | null = null; // for voices, when everything else is turned off
+  private quiet = 1;
   on = localStorage.getItem(KEY) !== "off";
 
   toggle() {
@@ -69,7 +72,52 @@ export class Sound {
   }
   private level() {
     if (!this.ctx || !this.out) return;
-    this.out.gain.setTargetAtTime(this.on ? 0.8 : 0, this.ctx.currentTime, this.on ? 0.9 : 0.12);
+    this.out.gain.setTargetAtTime(this.on ? 0.8 * this.quiet : 0, this.ctx.currentTime, this.on && this.quiet === 1 ? 0.9 : 0.12);
+  }
+  /** Whether something can be played right now without a press. */
+  get ready() {
+    return this.on && this.ctx?.state === "running";
+  }
+  /** Silence while the microphone listens, or the wind would be on the recording. */
+  hush(on: boolean) {
+    this.quiet = on ? 0 : 1;
+    this.level();
+  }
+  /** Plays what somebody said. It comes out of the fog: dull at first, then clear, with the place around it turned down. */
+  async speak(what: string | ArrayBuffer): Promise<Speaking> {
+    const c = this.ctx ?? (this.mouth ??= new AudioContext());
+    void c.resume();
+    let file = what;
+    if (typeof file === "string") {
+      const r = await fetch(file);
+      if (!r.ok) throw new Error(`The recording gave ${r.status}`);
+      file = await r.arrayBuffer();
+    }
+    const buffer = await c.decodeAudioData(file);
+    const t = c.currentTime + 0.05;
+    const src = new AudioBufferSourceNode(c, { buffer });
+    const fog = new BiquadFilterNode(c, { type: "lowpass", frequency: 420, Q: 0.3 });
+    fog.frequency.setValueAtTime(420, t);
+    fog.frequency.exponentialRampToValueAtTime(7500, t + 0.9);
+    const loud = new GainNode(c, { gain: 0.95 });
+    const echo = new DelayNode(c, { delayTime: 0.19, maxDelayTime: 1 });
+    const back = new GainNode(c, { gain: 0.24 });
+    const dull = new BiquadFilterNode(c, { type: "lowpass", frequency: 1500 });
+    const far = new GainNode(c, { gain: 0.22 });
+    src.connect(fog).connect(loud).connect(c.destination);
+    fog.connect(echo).connect(dull).connect(back).connect(echo);
+    dull.connect(far).connect(c.destination);
+    this.quiet = 0.3;
+    this.level();
+    const over = new Promise<void>((done) => {
+      src.onended = () => {
+        this.quiet = 1;
+        this.level();
+        done();
+      };
+    });
+    src.start(t);
+    return { stop: () => src.stop(), far: () => Math.min(1, Math.max(0, (c.currentTime - t) / buffer.duration)), over };
   }
   /** What the place sounds like. Wind in km/h, the rest from 0 to 1. */
   around(a: Around) {

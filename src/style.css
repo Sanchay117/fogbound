@@ -123,6 +123,30 @@ body[data-view="falling"] #side { opacity: 0; visibility: hidden; }
 .first { display: flex; align-items: center; gap: 2px; margin: 6px 0 -2px -9px; font-size: 15px; font-weight: 600; }
 .fact.long { font-size: 18px; line-height: 1.36; }
 
+/* What the discoverer said, or a way for you to say something. */
+.voice { margin-top: 12px; padding: 12px 14px 11px; border-radius: 10px; background: #e6ecea; }
+.voice[hidden] { display: none; }
+.voice p { margin-top: 7px; font-size: 14px; line-height: 1.4; color: var(--ink-soft); }
+.voice p:first-child { margin-top: 0; }
+.voice .said { font: 400 18px/1.36 var(--display); color: var(--ink); text-wrap: pretty; overflow-wrap: anywhere; }
+.voice p button { font-size: 14px; font-weight: 550; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.voice .plain { padding: 10px 15px 11px; font-size: 16px; }
+.voice .said + .plain { margin-top: 10px; }
+.do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.do .plain:first-child { background: var(--ink); color: #f4f7f5; }
+.do .plain:first-child:hover { background: #24404a; }
+.player { display: flex; align-items: center; gap: 12px; }
+.player span { min-width: 2.1em; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.play { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #f4f7f5; }
+.play:hover { background: #24404a; }
+.play.rec { background: var(--flare); }
+.shape { flex: 1; display: flex; align-items: center; gap: 2px; height: 34px; min-width: 0; }
+.shape i { flex: 1; min-height: 3px; border-radius: 2px; background: #a5b4b7; transition: background .12s; }
+.shape i.lit { background: #d98a12; }
+.busy .shape i { animation: hum 1.3s ease-in-out infinite alternate; }
+.busy .shape i:nth-child(3n) { animation-delay: -.5s; } .busy .shape i:nth-child(4n + 1) { animation-delay: -.9s; }
+@keyframes hum { to { height: 62%; } }
+
 /* Photos: a reel on the card, and the same reel filling the screen. */
 .pic { position: relative; height: clamp(170px, 31vh, 300px); background: linear-gradient(100deg, var(--fog-deep) 30%, var(--fog-lift) 50%, var(--fog-deep) 70%) 0 0 / 300% 100%; animation: drift 2.4s linear infinite; }
 .pic:has(.track) { animation: none; background: var(--fog-deep); }

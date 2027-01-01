@@ -67,6 +67,11 @@ export function wrongStory(p: Place, why: string) {
   Sentry.captureFeedback({ message: `${p.name}: ${why}. https://en.wikipedia.org/wiki/${encodeURIComponent(article.replaceAll(" ", "_"))}`, source: "find card", tags: { part: "story", why, wikidata, kind } });
 }
 
+/** Somebody thinks a voice shouldn't be there. Says which one, not what was said or by whom. */
+export function unkind(p: Place, voice: string) {
+  if (dsn) Sentry.captureFeedback({ message: `Voice reported at ${p.name}. Take it down: npx convex run --prod voice:decide '{"q":${p.q},"keep":false}'`, source: "voice", tags: { part: "voice", voice, wikidata: about(p).wikidata } });
+}
+
 export function found(kind: string, first: boolean) {
   if (dsn) Sentry.metrics.count("finds", 1, { attributes: { kind, first } });
 }

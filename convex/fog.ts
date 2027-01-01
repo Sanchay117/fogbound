@@ -195,7 +195,7 @@ export const block = query({
   },
 });
 
-const shown = (called: ReturnType<typeof namesFor>) => async (f: Doc<"finds">) => ({ q: f.q, name: f.name, kind: f.kind, lat: f.lat, lon: f.lon, nick: await called(f.explorer, f.nick), explorer: f.explorer, visitors: f.visitors, wonder: f.wonder, at: f._creationTime });
+const shown = (called: ReturnType<typeof namesFor>) => async (f: Doc<"finds">) => ({ q: f.q, name: f.name, kind: f.kind, lat: f.lat, lon: f.lon, nick: await called(f.explorer, f.nick), explorer: f.explorer, visitors: f.visitors, wonder: f.wonder, voiced: !!f.voiced, at: f._creationTime });
 
 /** What has been found in one ten-degree tile. */
 export const findsIn = query({

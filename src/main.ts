@@ -20,6 +20,7 @@ import { Sky } from "./sky.ts";
 import "./snow.ts";
 import { TOTALS } from "../shared/totals.ts";
 import { Mates, type Mate } from "./mates.ts";
+import { VoiceBox } from "./voice.ts";
 import { Sound } from "./sound.ts";
 import { Where, conditions, far, paintWeather, type Weather } from "./where.ts";
 
@@ -129,6 +130,14 @@ void ready.then(() => {
       "circle-stroke-color": "rgba(255,243,214,.9)", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 9, 2],
     },
   });
+  // A ring around the ones where somebody left their voice, like a sound going out.
+  map.addLayer({
+    id: "voices", type: "circle", source: "finds", filter: ["get", "voiced"],
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 4.5, 9, 13], "circle-color": "rgba(0,0,0,0)",
+      "circle-stroke-color": "#ffcf7a", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0.9, 9, 2.2], "circle-stroke-opacity": 0.85,
+    },
+  }, "finds");
   map.addLayer({
     id: "find-names", type: "symbol", source: "finds", minzoom: 4.5,
     layout: { "text-field": ["get", "name"], "text-font": ["Averia Serif Libre"], "text-size": ["interpolate", ["linear"], ["zoom"], 5, 13, 11, 19], "text-max-width": 8, "text-anchor": "bottom", "text-offset": [0, -0.6], "symbol-sort-key": ["-", ["get", "at"]] },
@@ -167,7 +176,7 @@ const full = new Set<number>(); // regions where this visitor has made their ten
 function paintFinds() {
   const all = new Map([...latest, ...net.nearbyFinds(), ...mine.values()].map((f) => [f.q, f]));
   for (const q of all.keys()) found.add(q);
-  const features = [...all.values()].map((f) => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] }, properties: { q: f.q, name: f.name, at: f.at / 1e6, wonder: f.wonder } }));
+  const features = [...all.values()].map((f) => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] }, properties: { q: f.q, name: f.name, at: f.at / 1e6, wonder: f.wonder, voiced: f.voiced } }));
   void ready.then(() => setData("finds", features));
 }
 const entry = (f: Find, by: string, go: () => void) => {
@@ -185,7 +194,7 @@ net.onLatest((list) => {
   latest = list;
   paintFinds();
   $("latest").hidden = !list.length;
-  $("latest-list").replaceChildren(...list.slice(0, 3).map((f) => entry(f, `${f.kind}, by ${f.explorer === net.me?.id ? "you" : f.nick}`, () => void land(f.lat, f.lon))));
+  $("latest-list").replaceChildren(...list.slice(0, 3).map((f) => entry(f, `${f.kind}, by ${f.explorer === net.me?.id ? "you" : f.nick}${f.voiced ? ", with a voice" : ""}`, () => void land(f.lat, f.lon))));
   if (news.length) tell(`${news[0].nick} just discovered ${news[0].name}`);
 });
 net.onLogbook((list) => {
@@ -193,7 +202,7 @@ net.onLogbook((list) => {
   paintFinds();
   showMe();
   paintSets();
-  $("log-list").replaceChildren(...list.map((f) => entry(f, `${f.kind}, ${f.first ? "discovered by you" : `discovered by ${f.nick}`}`, () => {
+  $("log-list").replaceChildren(...list.map((f) => entry(f, `${f.kind}, ${f.first ? "discovered by you" : `discovered by ${f.nick}`}${f.voiced ? ", with a voice" : ""}`, () => {
     $<HTMLDialogElement>("log").close();
     void land(f.lat, f.lon);
   })));
@@ -515,6 +524,7 @@ async function reach(p: Place) {
   const onTrip = five.some((x) => x.q === p.q) && !!next;
   if (five.some((x) => x.q === p.q)) void nowOnTrip(p.q);
   card.show(p, r, isMine, net.me, {
+    voice: new VoiceBox(p, isMine, net, sound, tell),
     tally: ` (your ${nth(have)} of ${(TOTALS[set] ?? 0).toLocaleString("en")} ${set.toLowerCase()})`,
     next: onTrip ? () => (card.hide(), void dropAnywhere(next)) : undefined,
     send: (fact, shot) => void postcard(p, r.first && net.me ? net.me.nick : r.nick, fact, shot, where).catch((e) => oops("postcard", e, p)),

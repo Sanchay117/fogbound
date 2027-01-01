@@ -10,6 +10,7 @@
 
 import type * as fog from "../fog.js";
 import type * as names from "../names.js";
+import type * as voice from "../voice.js";
 import type * as words from "../words.js";
 
 import type {
@@ -21,6 +22,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   fog: typeof fog;
   names: typeof names;
+  voice: typeof voice;
   words: typeof words;
 }>;
 

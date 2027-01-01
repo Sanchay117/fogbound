@@ -2,6 +2,7 @@ import type { Place } from "./places.ts";
 import { Photos } from "./photos.ts";
 import { oops, reporting, timed, wrongStory } from "./report.ts";
 import { conditions, paintWeather } from "./where.ts";
+import type { VoiceBox } from "./voice.ts";
 import { gallery, story, type Shot } from "./wiki.ts";
 
 export type Result = { first: boolean; again: boolean; nick: string; visitors: number };
@@ -12,11 +13,14 @@ const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", 
 /** What you see when you reach a place: a photo, what it is, the best thing about it, and who got there first. */
 export class Card {
   private now = 0;
+  private voice: VoiceBox | null = null;
   constructor(private box: HTMLElement, private close: () => void, private naming: () => void) {}
   get open() {
     return !this.box.hidden;
   }
   hide() {
+    this.voice?.stop();
+    this.voice = null;
     this.box.hidden = true;
     this.box.replaceChildren();
   }
@@ -25,8 +29,10 @@ export class Card {
     const line = this.box.querySelector(".others span");
     if (line) line.textContent = `Others see “Discovered by ${nick}”.`;
   }
-  show(p: Place, r: Result, mine: boolean, me: { nick: string } | null, more: { tally: string; next?: () => void; send: (fact: string, shot: Shot | undefined) => void }) {
+  show(p: Place, r: Result, mine: boolean, me: { nick: string } | null, more: { voice: VoiceBox; tally: string; next?: () => void; send: (fact: string, shot: Shot | undefined) => void }) {
     const turn = ++this.now;
+    this.voice?.stop();
+    this.voice = more.voice;
     const pics = new Photos(p.name);
     const kind = el("p", "kind", p.kind + more.tally);
     const name = el("h2", "", p.name);
@@ -68,7 +74,7 @@ export class Card {
     const body = el("div", "body");
     const foot = el("div", "foot");
     foot.append(go, send);
-    body.append(kind, name, who, others, fact, about, sky, row, foot);
+    body.append(kind, name, who, others, more.voice.box, fact, about, sky, row, foot);
     this.box.replaceChildren(pics.box, body);
     this.box.hidden = false;
     this.box.scrollTop = 0;

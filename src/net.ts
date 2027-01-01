@@ -9,6 +9,8 @@ export type Find = FunctionReturnType<typeof api.fog.latest>[number];
 export type Logged = FunctionReturnType<typeof api.fog.logbook>[number];
 export type Lantern = FunctionReturnType<typeof api.fog.lanterns>[number];
 export type Trip = FunctionReturnType<typeof api.fog.expeditionToday>;
+export type Voice = NonNullable<FunctionReturnType<typeof api.voice.at>>;
+export type MyVoice = FunctionReturnType<typeof api.voice.mine>;
 type Block = { who: Uint8Array; people: { id: string; nick: string }[] };
 
 const KEY = "fogbound.key";
@@ -157,6 +159,31 @@ export class Net {
       if (!(e instanceof ConvexError)) oops("rename", e);
       return e instanceof ConvexError ? String(e.data) : "That didn't save. Try again.";
     }
+  }
+  /** What the discoverer said at a place, and what becomes of it. Both give back the way to stop watching. */
+  onVoice(q: number, f: (v: Voice | null) => void): () => void {
+    const w = this.client.onUpdate(api.voice.at, { q }, f);
+    return () => w.unsubscribe();
+  }
+  onMyVoice(q: number, f: (v: MyVoice) => void): () => void {
+    const w = this.client.onUpdate(api.voice.mine, { key: this.key, q }, f);
+    return () => w.unsubscribe();
+  }
+  /** Returns what went wrong, if anything did. */
+  async leaveVoice(q: number, sound: ArrayBuffer): Promise<string | null> {
+    try {
+      await this.client.mutation(api.voice.leave, { key: this.key, q, sound });
+      return null;
+    } catch (e) {
+      if (!(e instanceof ConvexError)) oops("voice", e);
+      return e instanceof ConvexError ? String(e.data) : "That didn't send. Try again.";
+    }
+  }
+  takeBack(q: number) {
+    return this.client.mutation(api.voice.takeBack, { key: this.key, q });
+  }
+  complain(id: Voice["id"]) {
+    return this.client.mutation(api.voice.complain, { key: this.key, id });
   }
   move(lat: number, lon: number) {
     return this.client.mutation(api.fog.move, { key: this.key, lat, lon });

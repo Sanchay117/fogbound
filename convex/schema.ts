@@ -30,6 +30,7 @@ export default defineSchema({
     q: v.number(), tile: v.number(), name: v.string(), kind: v.string(),
     lat: v.number(), lon: v.number(), wonder: v.boolean(),
     explorer: v.id("explorers"), nick: v.string(), visitors: v.number(),
+    voiced: v.optional(v.boolean()), // whoever found it left their voice here
   })
     .index("by_q", ["q"])
     .index("by_tile", ["tile"]),
@@ -37,6 +38,18 @@ export default defineSchema({
   // Each visitor's own logbook.
   visits: defineTable({ explorer: v.id("explorers"), q: v.number(), find: v.id("finds"), first: v.boolean() })
     .index("by_explorer", ["explorer", "q"]),
+
+  // What discoverers said at the places they found, at most one to a place. Others hear it only while it is `live`.
+  voices: defineTable({
+    q: v.number(), explorer: v.id("explorers"), sound: v.optional(v.id("_storage")), seconds: v.number(), shape: v.array(v.number()),
+    state: v.union(v.literal("checking"), v.literal("live"), v.literal("refused"), v.literal("hidden")),
+    why: v.optional(v.string()),
+    language: v.optional(v.string()), said: v.optional(v.string()), texts: v.optional(v.record(v.string(), v.string())),
+  }).index("by_q", ["q"]),
+  complaints: defineTable({ voice: v.id("voices"), explorer: v.id("explorers") }).index("by_voice", ["voice"]),
+  // How many voices were left on a day, by each person and (without `explorer`) by everyone.
+  voiceDays: defineTable({ day: v.number(), explorer: v.optional(v.id("explorers")), count: v.number() })
+    .index("by_explorer", ["explorer", "day"]),
 
   // Names people chose for themselves. Kept apart from `explorers`, which changes all the time,
   // so reading a name doesn't make every open page reload. `plain` is for spotting the same name twice.
