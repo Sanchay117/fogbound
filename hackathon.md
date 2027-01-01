@@ -8,16 +8,17 @@
 - **Frontend:** Vercel
 - **Convex deployment:** https://artful-jellyfish-568.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, sentry
-- **Convex features:** schema, tables, indexes, queries, mutations, realtime queries
+- **Partner stack:** convex, assemblyai, sentry
+- **Convex features:** schema, tables, indexes, queries, mutations, realtime queries, actions, scheduled functions, file storage, environment variables
 - **Auth:** none
-- **AI models:** none
+- **AI models:** assemblyai-stt-3-7
 - **Started:** 2027-01-01T08:16:42Z
-- **Last updated:** 2027-01-01T11:12:29Z
+- **Last updated:** 2027-01-01T11:49:34Z
 
 ## Partner evidence
 
 - **Convex:** the shared planet: who cleared each square, who found each place first, where everyone's lantern is, names, daily limits and today's five, all watched live by every open page (`convex/schema.ts`, `convex/fog.ts`, `convex/names.ts`, `src/net.ts`)
+- **AssemblyAI:** the discoverer of a place can leave ten seconds of speech there. AssemblyAI writes it down, translates it and screens it before anybody else can hear it (`convex/voice.ts`, `shared/manners.ts`, `src/voice.ts`)
 - **Sentry:** crashes and failures the game survives, how long a drop and a gallery take, frames per second by screen size, and the "Wrong story?" button on every card, which sends feedback about a place (`src/report.ts`, `src/main.ts`, `src/card.ts`)
 
 ## Log
@@ -69,3 +70,16 @@ obvious ways to cheat (`scripts/check-backend.ts`).
 Online. The backend runs on Convex cloud with all 26,282 places loaded, and the page is on
 Vercel. The same 23 checks pass against a separate cloud copy, so no test took a first find on
 the real planet. A shared link shows a picture of the game's own globe (`public/card.jpg`).
+
+### 2027-01-01 - 891e7c2
+Voices. Whoever discovers a place can leave up to ten seconds of speech there, and everyone who
+arrives later hears it come out of the fog, with the words in their own language. Nobody else
+can hear it until AssemblyAI has written it down and screened it (`convex/voice.ts`, `src/voice.ts`).
+Trying real recordings first changed the design. The screening covers only eight languages, so
+others are refused. It labels a war memorial as violently as a threat, and gave no label to a
+sentence about self-harm, so the last word is with our own rules (`shared/manners.ts`).
+Eleven recordings through the whole path all came out right, and so did two people in two
+browsers. The voices in those tests came from a computer, not from people.
+Also tried Firecrawl for better stories at 20 random places. About seven beat what the card
+says now, but two were wrong, one of them a fairy tale about a different island. Left it out.
+Convex features: actions, scheduled functions, file storage, environment variables.
