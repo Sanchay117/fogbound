@@ -83,7 +83,7 @@ export const move = mutation({
 });
 
 export const nameIt = mutation({
-  args: { key: v.string(), cell: v.number(), name: v.string() },
+  args: { key: v.string(), cell: v.number(), name: v.string(), lat: v.number(), lon: v.number() },
   handler: async (ctx, a) => {
     const me = await need(ctx, a.key);
     const sq = await ctx.db.query("squares").withIndex("by_cell", (q) => q.eq("cell", a.cell)).unique();
@@ -91,7 +91,9 @@ export const nameIt = mutation({
     if (sq.namedAt) throw new ConvexError("This square already has a name.");
     const checked = checkName(a.name);
     if (!checked.ok) throw new ConvexError(checked.why);
-    await ctx.db.patch(sq._id, { name: checked.name, namedAt: Date.now() });
+    // Pin the name where they were looking, as long as that is inside the square.
+    const spot = onEarth(a.lat, a.lon) && cellAt(a.lat, a.lon) === a.cell ? { lat: a.lat, lon: a.lon } : centre(a.cell);
+    await ctx.db.patch(sq._id, { name: checked.name, namedAt: Date.now(), ...spot });
     return checked.name;
   },
 });
@@ -125,7 +127,7 @@ export const names = query({
     const rows = await ctx.db.query("squares").withIndex("by_named", (q) => q.gt("namedAt", 0)).order("desc").take(1000);
     return rows
       .filter((r) => r.name && (r.reports ?? 0) < HIDE_AFTER)
-      .map((r) => ({ cell: r.cell, name: r.name!, nick: r.nick, near: r.near, at: r.namedAt! }));
+      .map((r) => ({ cell: r.cell, lat: r.lat ?? centre(r.cell).lat, lon: r.lon ?? centre(r.cell).lon, name: r.name!, nick: r.nick, near: r.near, at: r.namedAt! }));
   },
 });
 

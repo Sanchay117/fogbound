@@ -13,6 +13,8 @@ export default defineSchema({
     nick: v.string(),
     near: v.optional(v.string()),
     name: v.optional(v.string()),
+    lat: v.optional(v.number()), // where they were when they named it
+    lon: v.optional(v.number()),
     namedAt: v.optional(v.number()),
     reports: v.optional(v.number()),
   })

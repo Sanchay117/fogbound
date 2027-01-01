@@ -8,7 +8,7 @@ import { Map as GlMap, Marker, setWorkerUrl, type PaddingOptions } from "maplibr
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { ConvexError } from "convex/values";
 import { LAND_SQUARES } from "../shared/land.ts";
-import { cellAt, centre, km } from "../shared/grid.ts";
+import { cellAt, km } from "../shared/grid.ts";
 import { FogLayer, Veil } from "./fog-layer.ts";
 import { Net, type Lantern, type Named, type Square } from "./net.ts";
 import { Spots, type Spot } from "./spots.ts";
@@ -29,10 +29,11 @@ let drops = 0;
 
 const phone = () => innerWidth < 720;
 const spacePad = (): PaddingOptions =>
-  phone() ? { top: 0, bottom: innerHeight * 0.4, left: 0, right: 0 } : { top: 0, bottom: 0, left: innerWidth * 0.36, right: 0 };
-const noPad = { top: 0, bottom: 0, left: 0, right: 0 };
+  phone() ? { top: 0, bottom: innerHeight * 0.45, left: 0, right: 0 } : { top: 0, bottom: 0, left: innerWidth * 0.36, right: 0 };
+// On a phone the panel covers the bottom, so the place you land on sits above it.
+const groundPad = (): PaddingOptions => ({ top: 0, bottom: phone() ? 230 : 0, left: 0, right: 0 });
 const spaceZoom = () => {
-  const room = phone() ? Math.min(innerWidth, innerHeight * 0.58) : Math.min(innerWidth * 0.62, innerHeight);
+  const room = phone() ? Math.min(innerWidth * 0.98, innerHeight * 0.52) : Math.min(innerWidth * 0.62, innerHeight);
   return Math.log2((room * 0.94 * Math.PI) / 512);
 };
 
@@ -80,6 +81,8 @@ void ready.then(() => {
       "text-font": ["Averia Serif Libre"],
       "text-size": ["interpolate", ["linear"], ["zoom"], 1, 12, 9, 20],
       "text-max-width": 8,
+      "text-anchor": "bottom",
+      "text-offset": [0, -0.7],
       "symbol-sort-key": ["-", ["get", "at"]],
     },
     paint: { "text-color": "#16282d", "text-halo-color": "rgba(240,244,243,.9)", "text-halo-width": 1.6 },
@@ -101,13 +104,12 @@ void net.start((cells, slowly) => {
 
 net.onNames((list: Named[]) => {
   const features = list.map((n) => {
-    const { lat, lon } = centre(n.cell);
-    return { type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [lon, lat] }, properties: { name: n.name, at: n.at } };
+    return { type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [n.lon, n.lat] }, properties: { name: n.name, at: n.at } };
   });
   void ready.then(() => (map.getSource("names") as unknown as { setData(d: unknown): void }).setData({ type: "FeatureCollection", features }));
   $("latest").hidden = !list.length;
   $("latest-list").replaceChildren(
-    ...list.slice(0, 4).map((n) => {
+    ...list.slice(0, 2).map((n) => {
       const b = document.createElement("button");
       const name = document.createElement("span");
       name.className = "title";
@@ -116,9 +118,7 @@ net.onNames((list: Named[]) => {
       by.textContent = n.near ? `near ${n.near}, by ${n.nick}` : `by ${n.nick}`;
       b.append(name, by);
       b.onclick = () => {
-        const s = spots.in(n.cell);
-        const c = centre(n.cell);
-        void drop(s ?? { ...c, cell: n.cell, zoom: 9, name: "", kind: "", star: false });
+        void drop({ cell: n.cell, lat: n.lat, lon: n.lon, zoom: 9.6, name: "", kind: "", star: false });
       };
       const li = document.createElement("li");
       li.append(b);
@@ -177,14 +177,14 @@ async function drop(to: Spot) {
   heading = Math.random() * Math.PI * 2;
   const far = map.getZoom() > 4;
   if (calm) {
-    map.jumpTo({ center: [to.lon, to.lat], zoom: to.zoom, padding: noPad });
+    map.jumpTo({ center: [to.lon, to.lat], zoom: to.zoom, padding: groundPad() });
   } else {
     if (far) {
       ramp(1, 700);
       await wait(700);
-      map.jumpTo({ center: [to.lon - 14, Math.max(-60, Math.min(70, to.lat - 5))], zoom: 3, padding: noPad });
+      map.jumpTo({ center: [to.lon - 14, Math.max(-60, Math.min(70, to.lat - 5))], zoom: 3, padding: groundPad() });
     }
-    map.easeTo({ center: [to.lon, to.lat], zoom: 4.6, padding: noPad, duration: far ? 1300 : 2300, easing: (t) => t * t * (3 - 2 * t) });
+    map.easeTo({ center: [to.lon, to.lat], zoom: 4.6, padding: groundPad(), duration: far ? 1300 : 2300, easing: (t) => t * t * (3 - 2 * t) });
     if (!far) {
       await wait(1100);
       ramp(1, 1100);
@@ -287,8 +287,12 @@ function look(force = false) {
   const cell = cellAt(c.lat, lon);
   if (cell === cellNow && !force) return;
   cellNow = cell;
-  const s = spots.in(cell);
-  $("near").textContent = s ? `Near ${s.name}, ${/^[aeiou]/.test(s.kind) ? "an" : "a"} ${s.kind}` : "Nothing famous here";
+  const near = spots.nearest(c.lat, lon);
+  if (near) {
+    const { name, kind } = near.spot;
+    const what = `${name}, ${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
+    $("near").textContent = near.away < 45 ? `Near ${what}` : `${Math.round(near.away / 10) * 10} km from ${what}`;
+  }
   stopSquare?.();
   square = undefined;
   paint();
@@ -336,7 +340,8 @@ function paint() {
     go.disabled = true;
     err.textContent = "";
     try {
-      await net.name(cell, input.value);
+      const at = map.getCenter();
+      await net.name(cell, input.value, at.lat, ((((at.lng + 180) % 360) + 360) % 360) - 180);
       input.blur();
     } catch (x) {
       err.textContent = x instanceof ConvexError ? String(x.data) : "That didn't save. Try again.";

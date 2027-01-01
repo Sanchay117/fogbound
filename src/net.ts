@@ -67,8 +67,8 @@ export class Net {
   move(lat: number, lon: number) {
     return this.client.mutation(api.fog.move, { key: this.key, lat, lon });
   }
-  name(cell: number, name: string) {
-    return this.client.mutation(api.fog.nameIt, { key: this.key, cell, name });
+  name(cell: number, name: string, lat: number, lon: number) {
+    return this.client.mutation(api.fog.nameIt, { key: this.key, cell, name, lat, lon });
   }
   report(cell: number) {
     return this.client.mutation(api.fog.report, { key: this.key, cell });

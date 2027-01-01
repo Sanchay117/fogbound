@@ -61,6 +61,7 @@ const FRAG = /* glsl */ `#version 300 es
 precision highp float;
 precision highp sampler3D;
 in vec2 v_m;
+in vec3 v_s;
 uniform sampler2D u_mask;
 uniform float u_time;
 uniform float u_zoom;
@@ -91,6 +92,7 @@ void main(){
   float lon=v_m.x*2.*PI-PI;
   float lat=2.*atan(exp(PI-2.*PI*v_m.y))-PI*.5;
   vec3 p=vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon));
+  if(v_m.y<1e-5||v_m.y>1.-1e-5) p=normalize(v_s); // the caps past the edge of a web map
   float z=clamp(u_zoom-1.2,0.,8.);
   if(u_shell>.5){
     // Mist hanging just off the planet: thickest along its edge, fading both ways.
@@ -137,7 +139,17 @@ in vec2 a_m;
 in float a_pole;
 uniform float u_shell;
 out vec2 v_m;
-void main(){ v_m=a_m; gl_Position=u_shell>.5 ? projectTileWithElevation(a_m, 420000.0) : projectTile(a_m, vec2(0.0, a_pole)); }`;
+out vec3 v_s;
+void main(){
+  v_m=a_m;
+  float lon=a_m.x*6.28318530718-3.14159265359;
+  float lat=2.*atan(exp(3.14159265359-6.28318530718*a_m.y))-1.57079632679;
+  v_s=a_pole<-1.?vec3(0,1,0):a_pole>1.?vec3(0,-1,0):vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon));
+#ifdef GLOBE
+  if(u_shell>.5){ gl_Position=interpolateProjection(vec2(a_m.x,a_m.y), v_s-globeTileOrigin(), 420000.0); return; }
+#endif
+  gl_Position=projectTile(a_m, vec2(0.0, a_pole));
+}`;
 
 type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
 type Growing = { cell: number; xyz: [number, number, number]; start: number };
