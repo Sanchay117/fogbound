@@ -114,14 +114,47 @@ export class Where {
 
 // ---------- the weather there, right now ----------
 
-const SKY: [number, string][] = [[0, "clear sky"], [2, "a few clouds"], [3, "cloudy"], [48, "foggy"], [57, "drizzle"], [67, "raining"], [77, "snowing"], [82, "rain showers"], [86, "snow showers"], [99, "a thunderstorm"]];
-export async function conditions(lat: number, lon: number): Promise<string | null> {
-  const q = new URLSearchParams({ latitude: lat.toFixed(2), longitude: lon.toFixed(2), current: "temperature_2m,weather_code", timezone: "auto" });
+type Sky = "sun" | "moon" | "cloud" | "mist" | "rain" | "snow" | "storm";
+const SKY: [number, string, Sky][] = [[0, "clear sky", "sun"], [2, "a few clouds", "sun"], [3, "cloudy", "cloud"], [48, "foggy", "mist"], [57, "drizzle", "rain"], [67, "raining", "rain"], [77, "snowing", "snow"], [82, "rain showers", "rain"], [86, "snow showers", "snow"], [99, "thunderstorm", "storm"]];
+const CLOUD = "M7 15.5a3.6 3.6 0 0 1 .4-7.2A5 5 0 0 1 17 9.2a3.2 3.2 0 0 1 .3 6.3z";
+const DRAWN: Record<Sky, string> = {
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
+  moon: "M19.5 14.2A8 8 0 1 1 9.8 4.5a6.4 6.4 0 0 0 9.7 9.7z",
+  cloud: CLOUD, mist: "M4 8h16M6.5 12h11M4 16h16",
+  rain: CLOUD + "M8.5 18.5l-1 2.5M12.5 18.5l-1 2.5M16.5 18.5l-1 2.5", snow: CLOUD + "M8 19.8h.01M12 21h.01M16 19.8h.01", storm: CLOUD + "M12.6 14l-2.4 4h3.4l-2.2 3.8",
+};
+export type Weather = { time: string; air: string; height: string; icon: Sky };
+const asked = new Map<string, Promise<Weather | null>>();
+/** The weather there at this moment. Places within about a kilometre share an answer for ten minutes. */
+export function conditions(lat: number, lon: number): Promise<Weather | null> {
+  const at = `${lat.toFixed(2)},${lon.toFixed(2)},${Math.floor(Date.now() / 600000)}`;
+  let p = asked.get(at);
+  if (!p) {
+    p = read(lat, lon);
+    p.catch(() => asked.delete(at));
+    asked.set(at, p);
+  }
+  return p;
+}
+async function read(lat: number, lon: number): Promise<Weather | null> {
+  const q = new URLSearchParams({ latitude: lat.toFixed(2), longitude: lon.toFixed(2), current: "temperature_2m,weather_code,is_day,wind_speed_10m", timezone: "auto" });
   const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(8000) });
-  if (!r.ok) return null;
-  const d = (await r.json()) as { timezone: string; utc_offset_seconds: number; elevation: number; current: { temperature_2m: number; weather_code: number } };
+  if (!r.ok) throw new Error(`The weather service answered ${r.status}`);
+  const d = (await r.json()) as { utc_offset_seconds: number; elevation: number; current: { temperature_2m: number; weather_code: number; is_day: number; wind_speed_10m: number } };
   const there = new Date(Date.now() + d.utc_offset_seconds * 1000);
-  const time = there.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).toLowerCase();
-  const sky = SKY.find(([c]) => d.current.weather_code <= c)?.[1];
-  return [time, `${Math.round(d.current.temperature_2m)}\u00a0°C`, sky, d.elevation > 30 ? `${Math.round(d.elevation).toLocaleString("en")}\u00a0m\u00a0up` : d.elevation < -5 ? `${Math.round(-d.elevation)} m below the sea` : ""].filter(Boolean).join(", ");
+  const time = there.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).toLowerCase().replace(" ", "\u00a0");
+  const [, sky, icon] = SKY.find(([c]) => d.current.weather_code <= c) ?? SKY[2];
+  const wind = d.current.wind_speed_10m;
+  return {
+    time, icon: icon === "sun" && !d.current.is_day ? "moon" : icon,
+    air: [`${Math.round(d.current.temperature_2m)}\u00a0°C`, sky, wind >= 62 ? "a gale blowing" : wind >= 39 ? "strong wind" : ""].filter(Boolean).join(", "),
+    height: d.elevation > 30 ? `${Math.round(d.elevation).toLocaleString("en")}\u00a0m\u00a0up` : d.elevation < -5 ? `${Math.round(-d.elevation)}\u00a0m below the sea` : "",
+  };
+}
+/** Writes the weather into a line of the page, with a small drawing of it. */
+export function paintWeather(line: HTMLElement, w: Weather | null) {
+  line.replaceChildren();
+  if (!w) return;
+  line.innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="${DRAWN[w.icon]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>`;
+  line.lastElementChild!.textContent = `${w.air}. ${w.time} there now.`;
 }
