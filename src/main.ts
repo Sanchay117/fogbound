@@ -194,7 +194,7 @@ net.onLatest((list) => {
   latest = list;
   paintFinds();
   $("latest").hidden = !list.length;
-  $("latest-list").replaceChildren(...list.slice(0, 3).map((f) => entry(f, `${f.kind}, by ${f.explorer === net.me?.id ? "you" : f.nick}${f.voiced ? ", with a voice" : ""}`, () => void land(f.lat, f.lon))));
+  $("latest-list").replaceChildren(...list.slice(0, 3).map((f) => entry(f, `${f.kind}, by ${f.explorer === net.me?.id ? "you" : f.nick}${f.voiced ? ", with a voice" : ""}`, () => visit(f))));
   if (news.length) tell(`${news[0].nick} just discovered ${news[0].name}`);
 });
 net.onLogbook((list) => {
@@ -204,7 +204,7 @@ net.onLogbook((list) => {
   paintSets();
   $("log-list").replaceChildren(...list.map((f) => entry(f, `${f.kind}, ${f.first ? "discovered by you" : `discovered by ${f.nick}`}${f.voiced ? ", with a voice" : ""}`, () => {
     $<HTMLDialogElement>("log").close();
-    void land(f.lat, f.lon);
+    visit(f);
   })));
 });
 /** Your name and how much you have found, in the corner. A press opens both. */
@@ -312,7 +312,7 @@ function paintSets() {
   $("set-list").replaceChildren(...rows);
 }
 
-let goal: Place | null = null; // the one of today's five being looked for
+let goal: { q: number } | null = null; // the place somebody asked for. Its card opens even if they have been there before.
 let five: Place[] = [];
 let trip: Trip | null = null;
 let day = 0;
@@ -387,6 +387,12 @@ const land = (lat: number, lon: number, together = false) => {
   if (!together) part();
   return timed("Drop through the fog", () => fall(lat, lon));
 };
+/** Lands right at a place that was picked by name: from a link, a list or the globe. */
+function visit(f: { q: number; lat: number; lon: number }) {
+  if (view === "falling") return;
+  goal = f;
+  void land(f.lat, f.lon);
+}
 async function fall(lat: number, lon: number) {
   await ready;
   if ((view as View) === "falling") return;
@@ -761,11 +767,11 @@ setInterval(() => {
 
 $("drop").onclick = () => {
   if (!invited) return void dropAnywhere();
-  const { lat, lon } = invited;
+  const place = invited;
   invited = null;
   history.replaceState(null, "", location.pathname);
   greet();
-  void land(lat, lon);
+  visit(place);
 };
 $("again").onclick = () => void dropAnywhere();
 $("up").onclick = up;
@@ -813,9 +819,10 @@ map.on("click", (e) => {
   if (hit) {
     const [lon, lat] = (hit.geometry as unknown as { coordinates: [number, number] }).coordinates;
     void places.around(lat, lon).then(() => {
-      const p = places.byId(Number(hit.properties.q), lat, lon);
+      const q = Number(hit.properties.q);
+      const p = places.byId(q, lat, lon);
       if (p && view === "ground") follow(p);
-      else void land(lat, lon);
+      else visit({ q, lat, lon });
     });
   } else if (view === "space") void dropAnywhere();
   else if (view === "chart") tell(ONLY_FOUND);

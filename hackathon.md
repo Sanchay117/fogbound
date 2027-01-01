@@ -84,3 +84,10 @@ came from a computer, not from people, and so does the one at Cuicuilco, which s
 Also tried Firecrawl for better stories at 20 random places. About seven beat what the card
 says now, but two were wrong, one of them a fairy tale about a different island. Left it out.
 Convex features: actions, scheduled functions, file storage, environment variables.
+
+### 2027-01-01 - d5a907d
+Voices are live. Checking the live page turned up a bug: a link to a place you had already been
+to dropped you there without its card, so without its voice. The logbook and the list of latest
+finds did the same, so finders couldn't reopen their own place to leave a voice. All of them open
+the card now (`visit` in `src/main.ts`). That check also took a first find on the real planet by
+accident: Culhuacán, discovered by "Quiet Moth", is a test and not a person.
