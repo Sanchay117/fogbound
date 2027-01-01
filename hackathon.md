@@ -79,7 +79,8 @@ Trying real recordings first changed the design. The screening covers only eight
 others are refused. It labels a war memorial as violently as a threat, and gave no label to a
 sentence about self-harm, so the last word is with our own rules (`shared/manners.ts`).
 Eleven recordings through the whole path all came out right, and so did two people in two
-browsers. The voices in those tests came from a computer, not from people.
+browsers. So did twelve more natural ones, one of them quiet and windy. The voices in those tests
+came from a computer, not from people, and so does the one at Cuicuilco, which says so.
 Also tried Firecrawl for better stories at 20 random places. About seven beat what the card
 says now, but two were wrong, one of them a fairy tale about a different island. Left it out.
 Convex features: actions, scheduled functions, file storage, environment variables.

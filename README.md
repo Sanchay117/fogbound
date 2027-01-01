@@ -89,4 +89,5 @@ npm run dev
 - **Places:** [Wikidata](https://www.wikidata.org), CC0. **Stories:** Wikipedia, CC BY-SA, linked from every card.
 - **Photos:** Wikimedia Commons, each with its author and licence.
 - **Weather:** [Open-Meteo](https://open-meteo.com), CC BY 4.0.
+- **The voice at Cuicuilco:** a computer's, made with Deepgram. It says so itself. The game doesn't use Deepgram.
 - **Made with:** [Convex](https://www.convex.dev), [AssemblyAI](https://www.assemblyai.com), [Sentry](https://sentry.io), [MapLibre](https://maplibre.org), [Vite](https://vite.dev).
