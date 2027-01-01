@@ -733,12 +733,17 @@ function tick() {
 setInterval(tick, 250);
 
 let sent = "";
+let sentAt = 0;
 setInterval(() => {
   if (view !== "ground" || document.hidden) return;
+  // Nobody around to see it move? Then now and then will do. Standing still also counts as being here.
+  const since = Date.now() - sentAt;
+  if (since < (mates.list.length ? 3500 : 14_000)) return;
   const c = map.getCenter();
   const at = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
-  if (at === sent) return;
+  if (at === sent && since < 50_000) return;
   sent = at;
+  sentAt = Date.now();
   void net.move(c.lat, lonOf(c.lng)).catch(() => {});
 }, 4000);
 

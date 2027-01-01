@@ -2,6 +2,12 @@
 
 The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
+## Jan 1, 2027, 4:23 pm IST: light enough for the free plan
+- **Two people playing for a minute made Convex read and write 1,358 KB.** At that rate the free plan's 1 GB a month is gone after about a day of play in total. Most of it was one query: each time anyone moved, every open page read the full records of the last 40 people.
+- Positions, and the numbers behind the speed limits, now have small tables of their own. A page reads only the lanterns lit in the last few minutes, and its logbook no longer reloads when its owner moves. The same minute now costs 410 KB, and half as many function calls.
+- Your name is in the corner from the start, and a press changes it.
+- `node scripts/check-backend.ts` has 23 checks, and all pass.
+
 ## Jan 1, 2027, 4:15 pm IST: Sentry connected
 - The game now reports to a real Sentry project. A test crash in the running game was sent and accepted.
 

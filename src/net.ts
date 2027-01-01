@@ -124,7 +124,15 @@ export class Net {
     return this.client.onUpdate(api.fog.logbook, { key: this.key }, f);
   }
   onLanterns(f: (n: Lantern[]) => void) {
-    return this.client.onUpdate(api.fog.lanterns, {}, f);
+    // Asks again each minute for the last two or three, so the server never reads lanterns long gone out.
+    let stop: { unsubscribe(): void } | null = null;
+    const ask = () => {
+      const old = stop;
+      stop = this.client.onUpdate(api.fog.lanterns, { since: (Math.floor(Date.now() / 60_000) - 2) * 60_000 }, f);
+      old?.unsubscribe();
+    };
+    ask();
+    setInterval(ask, 60_000);
   }
   /** One found place, for a link somebody sent. */
   one(q: number) {
