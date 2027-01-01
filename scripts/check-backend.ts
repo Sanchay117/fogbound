@@ -2,6 +2,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { readFileSync } from "node:fs";
 import { api } from "../convex/_generated/api.js";
+import { expedition, today } from "../shared/daily.ts";
 import { ENOUGH, FINDS_PER_REGION } from "../shared/rules.ts";
 import { PER_BLOCK, bandOf, bandStart, getBit, km, squareAt, squaresNear } from "../shared/grid.ts";
 
@@ -78,6 +79,23 @@ for (const p of open) {
 check(`${FINDS_PER_REGION} discoveries in one region in a day, and not one more`, said.slice(0, -1).every((x) => x === "") && said.at(-1) === ENOUGH);
 const away = places.find((p) => p.tile !== busy && km(p.lat, p.lon, open[0].lat, open[0].lon) > 3000)!;
 check("but they can carry on somewhere else", (await refused(db.mutation(api.fog.discover, { key: greedy, q: away.q, lat: away.lat, lon: away.lon }))) === "");
+
+// Today's expedition. A visitor of its own, so the rest doesn't get in the way.
+const walker = crypto.randomUUID();
+await db.mutation(api.fog.hello, { key: walker });
+const five = expedition(today()).map((q) => places.find((p) => p.q === q)!);
+check("today's five places are five different real ones, and tomorrow's are others", new Set(five.map((p) => p?.q)).size === 5 && five.every(Boolean) && expedition(today() + 1).join() !== expedition(today()).join());
+for (const p of five.slice(0, 2)) {
+  await db.mutation(api.fog.discover, { key: walker, q: p.q, lat: p.lat, lon: p.lon });
+  await wait(2050);
+}
+await db.mutation(api.fog.discover, { key: walker, q: five[0].q, lat: five[0].lat, lon: five[0].lon });
+const trip = await db.query(api.fog.expeditionToday, { key: walker, day: today() });
+check("reaching two of them counts as two, and going back doesn't add one", trip.done.length === 2 && trip.best.some((b) => b.you && b.done === 2));
+let lone = places[0];
+for (const p of places.slice(-60)) if (!(await db.query(api.fog.findsIn, { tile: p.tile })).some((f) => f.q === p.q)) { lone = p; break; }
+const linked = await db.query(api.fog.one, { q: five[0].q });
+check("a link works for a found place, and not for one nobody has found", linked?.name === five[0].name && (await db.query(api.fog.one, { q: lone.q })) === null);
 
 // Names.
 const mine = `Ana ${Math.random().toString(36).slice(2, 8)}`;

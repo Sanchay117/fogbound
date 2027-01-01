@@ -42,6 +42,11 @@ export default defineSchema({
     .index("by_explorer", ["explorer"])
     .index("by_plain", ["plain"]),
 
+  // Who has reached how many of a day's five places. `at` is when they reached their latest one.
+  expeditions: defineTable({ day: v.number(), explorer: v.id("explorers"), nick: v.string(), done: v.array(v.number()), left: v.number(), at: v.number() })
+    .index("by_explorer", ["explorer", "day"])
+    .index("by_rank", ["day", "left", "at"]),
+
   // `key` is the visitor's secret, kept in their browser. It never leaves the server.
   explorers: defineTable({
     key: v.string(),

@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { namesFor } from "./names.ts";
 import { BANDS, CELLS, PER_BLOCK, bandEnd, bandOf, bandStart, getBit, km, setBit, squareCentre, squaresNear, tileAt } from "../shared/grid.ts";
 import { ENOUGH, FINDS_PER_REGION, SQUARES_PER_REGION } from "../shared/rules.ts";
+import { STOPS, expedition, today } from "../shared/daily.ts";
 import { nickname } from "./words.ts";
 
 const BURST = 400; // small squares a visitor can clear straight away
@@ -111,6 +112,17 @@ export const clear = mutation({
   },
 });
 
+/** Ticks a place off today's expedition, if it is one of the five. */
+async function stop(ctx: MutationCtx, me: Doc<"explorers">, q: number, now: number) {
+  const day = today(now);
+  if (!expedition(day).includes(q)) return;
+  const row = await ctx.db.query("expeditions").withIndex("by_explorer", (x) => x.eq("explorer", me._id).eq("day", day)).unique();
+  if (row?.done.includes(q)) return;
+  const done = [...(row?.done ?? []), q];
+  if (row) await ctx.db.patch(row._id, { done, left: STOPS - done.length, at: now });
+  else await ctx.db.insert("expeditions", { day, explorer: me._id, nick: me.nick, done, left: STOPS - 1, at: now });
+}
+
 /** Reaching a place. The first visitor ever is written down as its discoverer, and the fog rolls back. */
 export const discover = mutation({
   args: { key: v.string(), q: v.number(), lat: v.number(), lon: v.number() },
@@ -122,6 +134,7 @@ export const discover = mutation({
     if (!onEarth(a.lat, a.lon) || km(a.lat, a.lon, place.lat, place.lon) > Math.max(10, place.roll * 0.6)) throw new ConvexError("You are not close enough yet.");
     const been = await ctx.db.query("visits").withIndex("by_explorer", (q) => q.eq("explorer", me._id).eq("q", a.q)).unique();
     const old = await ctx.db.query("finds").withIndex("by_q", (q) => q.eq("q", a.q)).unique();
+    await stop(ctx, me, a.q, now);
     if (been && old) return { first: been.first, again: true, nick: await namesFor(ctx)(old.explorer, old.nick), visitors: old.visitors };
     if (now - me.foundAt < FIND_EVERY_MS) throw new ConvexError("One find at a time.");
     await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, foundAt: now, finds: me.finds + 1 });
@@ -193,11 +206,35 @@ export const logbook = query({
     const rows = await ctx.db.query("visits").withIndex("by_explorer", (q) => q.eq("explorer", me._id)).collect();
     const out = [];
     const show = shown(namesFor(ctx));
-    for (const r of rows.sort((a, b) => b._creationTime - a._creationTime).slice(0, 200)) {
+    for (const r of rows.sort((a, b) => b._creationTime - a._creationTime).slice(0, 1000)) {
       const f = await ctx.db.get(r.find);
       if (f) out.push({ ...(await show(f)), first: r.first });
     }
     return out;
+  },
+});
+
+/** One place somebody has found, for a link a friend sent. */
+export const one = query({
+  args: { q: v.number() },
+  handler: async (ctx, { q }) => {
+    const f = await ctx.db.query("finds").withIndex("by_q", (x) => x.eq("q", q)).unique();
+    return f ? shown(namesFor(ctx))(f) : null;
+  },
+});
+
+/** Today's expedition: how far this visitor is, and who got furthest soonest. */
+export const expeditionToday = query({
+  args: { key: v.string(), day: v.number() },
+  handler: async (ctx, { key, day }) => {
+    const me = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    const mine = me && (await ctx.db.query("expeditions").withIndex("by_explorer", (q) => q.eq("explorer", me._id).eq("day", day)).unique());
+    const rows = await ctx.db.query("expeditions").withIndex("by_rank", (q) => q.eq("day", day)).take(100);
+    const called = namesFor(ctx);
+    return {
+      done: mine?.done ?? [], people: rows.length,
+      best: await Promise.all(rows.slice(0, 5).map(async (r) => ({ nick: await called(r.explorer, r.nick), done: r.done.length, you: r.explorer === me?._id }))),
+    };
   },
 });
 
