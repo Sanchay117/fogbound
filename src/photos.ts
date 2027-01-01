@@ -64,7 +64,9 @@ const outside = (cls: string) => Object.assign(el("a", cls), { target: "_blank",
 export class Photos {
   readonly box = el("figure", "pic");
   constructor(private name: string) {}
+  first: Shot | undefined;
   show(list: Shot[]) {
+    this.first = list.find((s) => s.width > 700) ?? list[0];
     if (!list.length) return this.box.remove();
     const by = outside("by");
     const count = el("button", "count");

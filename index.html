@@ -20,6 +20,7 @@
       <p id="pitch">Burning craters, drowned towns and sunken ships are hidden in it. Drop in, follow the glints, and be the first to find one.</p>
       <button id="drop" class="go">Drop me somewhere</button>
       <p id="tally" class="tally" aria-live="polite">Looking for the planet…</p>
+      <button id="today" hidden></button>
       <section id="latest" aria-label="Latest finds" hidden>
         <h2>Just discovered</h2>
         <ol id="latest-list"></ol>
@@ -54,8 +55,21 @@
         <div><input id="name" name="name" maxlength="20" autocomplete="nickname" spellcheck="false" enterkeyhint="done" /><button id="save">Save</button></div>
         <p id="name-says" role="status"></p>
       </form>
+      <section id="sets" hidden>
+        <h3>Collections</h3>
+        <ul id="set-list"></ul>
+      </section>
+      <h3>Newest first</h3>
       <ol id="log-list"></ol>
       <form method="dialog"><button class="go">Close</button></form>
+    </dialog>
+
+    <dialog id="trip" aria-labelledby="trip-title">
+      <h2 id="trip-title">Today's five</h2>
+      <p id="trip-about"></p>
+      <ol id="trip-list"></ol>
+      <div id="trip-best"></div>
+      <div class="ways"><button id="trip-go" class="go">Go to the next one</button><button id="trip-shut" class="plain">Close</button></div>
     </dialog>
 
     <footer id="credit">

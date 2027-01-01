@@ -2,7 +2,7 @@ import type { Place } from "./places.ts";
 import { Photos } from "./photos.ts";
 import { oops, reporting, timed, wrongStory } from "./report.ts";
 import { conditions, paintWeather } from "./where.ts";
-import { gallery, story } from "./wiki.ts";
+import { gallery, story, type Shot } from "./wiki.ts";
 
 export type Result = { first: boolean; again: boolean; nick: string; visitors: number };
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text = "") => Object.assign(document.createElement(tag), { className: cls, textContent: text });
@@ -25,10 +25,10 @@ export class Card {
     const line = this.box.querySelector(".others span");
     if (line) line.textContent = `Others see “Discovered by ${nick}”.`;
   }
-  show(p: Place, r: Result, mine: boolean, me: { nick: string } | null) {
+  show(p: Place, r: Result, mine: boolean, me: { nick: string } | null, more: { tally: string; next?: () => void; send: (fact: string, shot: Shot | undefined) => void }) {
     const turn = ++this.now;
     const pics = new Photos(p.name);
-    const kind = el("p", "kind", p.kind);
+    const kind = el("p", "kind", p.kind + more.tally);
     const name = el("h2", "", p.name);
     const fact = el("p", "fact", p.fact ?? "");
     fact.classList.toggle("long", (p.fact?.length ?? 0) > 110);
@@ -61,11 +61,13 @@ export class Card {
       why.querySelector("button")?.focus({ preventScroll: true });
       this.box.scrollTo({ top: this.box.scrollHeight, behavior: "smooth" });
     };
-    const go = el("button", "go", "Keep exploring");
-    go.onclick = () => this.close();
+    const go = el("button", "go", more.next ? "Next of today's five" : "Keep exploring");
+    go.onclick = () => (more.next ? more.next() : this.close());
+    const send = el("button", "plain", "Postcard");
+    send.onclick = () => more.send(fact.textContent || about.textContent || "", pics.first);
     const body = el("div", "body");
     const foot = el("div", "foot");
-    foot.append(go);
+    foot.append(go, send);
     body.append(kind, name, who, others, fact, about, sky, row, foot);
     this.box.replaceChildren(pics.box, body);
     this.box.hidden = false;

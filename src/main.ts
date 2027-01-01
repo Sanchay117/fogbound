@@ -6,15 +6,19 @@ import { Map as GlMap, Marker, setWorkerUrl, type PaddingOptions } from "maplibr
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { ConvexError } from "convex/values";
 import { PER_BLOCK, bearing, cellAt, km, squareAt, squaresNear, tileAt, tilesNear } from "../shared/grid.ts";
+import { SETS, setOf } from "../shared/collections.ts";
+import { STOPS, expedition, today } from "../shared/daily.ts";
 import { ENOUGH } from "../shared/rules.ts";
 import { Card, type Result } from "./card.ts";
 import { FogLayer, Veil } from "./fog-layer.ts";
 import { Glints } from "./glints.ts";
-import { Net, type Find, type Lantern, type Logged } from "./net.ts";
-import { Places, type Place } from "./places.ts";
+import { Net, type Find, type Lantern, type Logged, type Trip } from "./net.ts";
+import { Places, hint, type Place } from "./places.ts";
+import { postcard } from "./postcard.ts";
 import { found as counted, oops, smoothness, timed } from "./report.ts";
 import { Sky } from "./sky.ts";
 import "./snow.ts";
+import { TOTALS } from "../shared/totals.ts";
 import { Where, conditions, paintWeather } from "./where.ts";
 
 setWorkerUrl(workerUrl);
@@ -182,6 +186,7 @@ net.onLogbook((list) => {
   paintFinds();
   $("finds").hidden = !list.length;
   $("finds").textContent = list.length === 1 ? "1 find" : `${list.length} finds`;
+  paintSets();
   $("log-list").replaceChildren(...list.map((f) => entry(f, `${f.kind}, ${f.first ? "discovered by you" : `discovered by ${f.nick}`}`, () => {
     $<HTMLDialogElement>("log").close();
     void land(f.lat, f.lon);
@@ -226,6 +231,86 @@ function showLamps(list: Lantern[]) {
     }
   }
 }
+
+// ---------- collections, today's five, and links from friends ----------
+
+const nth = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
+const line = (cls: string, text: string) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+function paintSets() {
+  const have = new Map<string, number>();
+  for (const f of mine.values()) have.set(setOf(f.kind), (have.get(setOf(f.kind)) ?? 0) + 1);
+  $("sets").hidden = !have.size;
+  const rows = [...have].sort((a, b) => b[1] - a[1]).map(([name, n]) => {
+    const goal = [3, 10, 25, 50, 100, 250].find((g) => g > n) ?? TOTALS[name];
+    const li = document.createElement("li");
+    const bar = line("bar", "");
+    bar.style.setProperty("--done", String(Math.min(1, n / goal)));
+    li.append(line("title", name), line("sum", `${n} of ${(TOTALS[name] ?? 0).toLocaleString("en")}, ${goal - n} more to reach ${goal}`), bar);
+    return li;
+  });
+  const left = SETS.length - [...have.keys()].filter((n) => n !== "Everything else").length;
+  if (left > 0) rows.push(Object.assign(document.createElement("li"), { className: "rest", textContent: `${left} more kinds you haven't started.` }));
+  $("set-list").replaceChildren(...rows);
+}
+
+let goal: Place | null = null; // the one of today's five being looked for
+let five: Place[] = [];
+let trip: Trip | null = null;
+let day = 0;
+let leaveDay: (() => void) | null = null;
+/** Everyone gets the same five each day. Starts again at midnight UTC, even in a page left open. */
+async function newDay() {
+  if (day === today()) return;
+  day = today();
+  await loaded;
+  five = expedition(day).flatMap((q) => places.wonders.find((p) => p.q === q) ?? []);
+  leaveDay?.();
+  leaveDay = net.onExpedition(day, (t) => {
+    trip = t;
+    paintTrip();
+  }) as unknown as () => void;
+}
+void newDay();
+setInterval(() => void newDay(), 60_000);
+const nowOnTrip = async (q: number) => {
+  const had = trip?.done ?? [];
+  if (!had.includes(q)) tell(had.length + 1 === STOPS ? "That's all five for today." : `${had.length + 1} of today's five.`);
+};
+function paintTrip() {
+  if (!trip || five.length < STOPS) return;
+  const n = trip.done.length;
+  $("today").hidden = false;
+  $("today").textContent = n === STOPS ? "Today's five: all found" : n ? `Today's five: ${n} found, ${STOPS - n} to go` : "Or look for today's five";
+  const hours = Math.ceil((86_400_000 - (Date.now() % 86_400_000)) / 3_600_000);
+  $("trip-about").textContent = `Everyone on Earth is looking for the same five places today. New ones in ${hours} ${hours === 1 ? "hour" : "hours"}.`;
+  $("trip-list").replaceChildren(...five.map((p) => {
+    const li = document.createElement("li");
+    const done = trip!.done.includes(p.q);
+    li.className = done ? "done" : "";
+    li.append(line("title", done ? p.name : hint(p)), done ? p.kind : "still hidden from you");
+    return li;
+  }));
+  $("trip-best").replaceChildren(...(trip.best.length ? [Object.assign(document.createElement("h3"), { textContent: "Furthest today" }), ...trip.best.map((b) => Object.assign(document.createElement("p"), { textContent: `${b.you ? "You" : b.nick}, ${b.done} of ${STOPS}` }))] : []));
+  $("trip-go").hidden = n === STOPS;
+  $("trip-go").textContent = n ? "Go to the next one" : "Start";
+}
+$("today").onclick = () => (paintTrip(), $<HTMLDialogElement>("trip").showModal());
+$("trip-shut").onclick = () => $<HTMLDialogElement>("trip").close();
+$("trip-go").onclick = () => {
+  $<HTMLDialogElement>("trip").close();
+  const next = five.find((p) => !trip?.done.includes(p.q));
+  if (next) void dropAnywhere(next);
+};
+
+let invited: Find | null = null;
+const PITCH = $("pitch").textContent!;
+/** A friend's link names one place. The first screen says so, and the button goes there. */
+function greet() {
+  $("pitch").textContent = invited ? `${invited.nick} was the first to find ${invited.name}. Drop in and see it, then find something nobody has.` : PITCH;
+  $("drop").textContent = invited ? "Take me there" : "Drop me somewhere";
+}
+const sentTo = Number(new URLSearchParams(location.search).get("at"));
+if (Number.isSafeInteger(sentTo) && sentTo > 0) net.one(sentTo).then((f) => ((invited = f), greet())).catch((e) => oops("link", e));
 
 // ---------- falling, drifting, going back up ----------
 
@@ -284,10 +369,11 @@ async function settle() {
   if (view === "ground" && !flying && !card.open) setDrift(true);
 }
 /** Starts a few kilometres short of something, so there is a glint to follow. */
-async function dropAnywhere() {
+async function dropAnywhere(near?: Place) {
   $<HTMLButtonElement>("drop").disabled = true;
   await loaded;
-  const p = await places.pick((p) => found.has(p.q) || full.has(tileAt(p.lat, p.lon)), drops);
+  goal = near ?? null;
+  const p = near ?? await places.pick((p) => found.has(p.q) || full.has(tileAt(p.lat, p.lon)), drops);
   $<HTMLButtonElement>("drop").disabled = false;
   const way = ((phone() ? -25 + Math.random() * 50 : 20 + Math.random() * 60) * Math.PI) / 180;
   const off = (phone() ? 9.5 : 10.5) + Math.random();
@@ -363,7 +449,17 @@ async function reach(p: Place) {
   if (!r.again) counted(p.kind, r.first);
   seen.add(p.q);
   fog.roll(p.lat, p.lon, p.roll);
-  card.show(p, r, isMine, net.me);
+  const set = setOf(p.kind);
+  const have = new Set([...mine.values()].filter((f) => setOf(f.kind) === set).map((f) => f.q)).add(p.q).size;
+  if (goal?.q === p.q) goal = null;
+  const next = five.find((x) => x.q !== p.q && !trip?.done.includes(x.q));
+  const onTrip = five.some((x) => x.q === p.q) && !!next;
+  if (five.some((x) => x.q === p.q)) void nowOnTrip(p.q);
+  card.show(p, r, isMine, net.me, {
+    tally: ` (your ${nth(have)} of ${(TOTALS[set] ?? 0).toLocaleString("en")} ${set.toLowerCase()})`,
+    next: onTrip ? () => (card.hide(), void dropAnywhere(next)) : undefined,
+    send: (fact, shot) => void postcard(p, r.first && net.me ? net.me.nick : r.nick, fact, shot, where).catch((e) => oops("postcard", e, p)),
+  });
   const pad = cardPad();
   map.easeTo({ center: [c.lng + (((p.lon - c.lng + 540) % 360) - 180), p.lat], zoom: fit(p.lat, p.roll, pad, 0.96), padding: pad, duration: calm ? 0 : 3000, easing: (t) => 1 - (1 - t) ** 3, essential: true });
   busy = false;
@@ -555,13 +651,13 @@ function tick() {
   const lon = lonOf(c.lng);
   void places.around(c.lat, lon);
   const near = places.near(c.lat, lon, 420);
-  const fresh = near.filter(({ p }) => !found.has(p.q) && !mine.has(p.q) && !full.has(tileAt(p.lat, p.lon)));
+  const fresh = near.filter(({ p }) => p.q === goal?.q || (!found.has(p.q) && !mine.has(p.q) && !full.has(tileAt(p.lat, p.lon))));
   glints.set(fresh, c.lat, lon);
   if (drifting && !steering && fresh[0]) heading = (bearing(c.lat, lon, fresh[0].p.lat, fresh[0].p.lon) * Math.PI) / 180;
   if (!card.open) avoid = [$("ground"), $("where"), $("finds"), ...($("news").classList.contains("on") ? [$("news")] : [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - 20, right: r.right + 20, top: r.top - (phone() ? 36 : 26), bottom: r.bottom + (phone() ? 36 : 26) }));
   if (busy || card.open || Date.now() < skipUntil || map.getZoom() < LIFT_FROM) return;
   // Close enough to see it? Places you have been to only open again if you fly to them.
-  const here = near.find(({ p, away }) => away < Math.max(2.4, Math.min(8, p.roll * 0.4)) && (flying ? p.q === flying.q : !seen.has(p.q) && !mine.has(p.q)) && (found.has(p.q) || !full.has(tileAt(p.lat, p.lon))));
+  const here = near.find(({ p, away }) => away < Math.max(2.4, Math.min(8, p.roll * 0.4)) && (p.q === goal?.q || (flying ? p.q === flying.q : !seen.has(p.q) && !mine.has(p.q))) && (found.has(p.q) || !full.has(tileAt(p.lat, p.lon))));
   if (here && !(flying && map.isMoving() && here.away > 1.2)) void reach(here.p);
   else if (flying && !map.isMoving()) flying = null;
 }
@@ -579,7 +675,14 @@ setInterval(() => {
 
 // ---------- controls ----------
 
-$("drop").onclick = () => void dropAnywhere();
+$("drop").onclick = () => {
+  if (!invited) return void dropAnywhere();
+  const { lat, lon } = invited;
+  invited = null;
+  history.replaceState(null, "", location.pathname);
+  greet();
+  void land(lat, lon);
+};
 $("again").onclick = () => void dropAnywhere();
 $("up").onclick = up;
 $("drift").onclick = () => setDrift(!drifting);

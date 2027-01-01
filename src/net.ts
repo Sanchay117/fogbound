@@ -8,6 +8,7 @@ import { BANDS, bandStart, getBit } from "../shared/grid.ts";
 export type Find = FunctionReturnType<typeof api.fog.latest>[number];
 export type Logged = FunctionReturnType<typeof api.fog.logbook>[number];
 export type Lantern = FunctionReturnType<typeof api.fog.lanterns>[number];
+export type Trip = FunctionReturnType<typeof api.fog.expeditionToday>;
 type Block = { who: Uint8Array; people: { id: string; nick: string }[] };
 
 const KEY = "fogbound.key";
@@ -124,6 +125,13 @@ export class Net {
   }
   onLanterns(f: (n: Lantern[]) => void) {
     return this.client.onUpdate(api.fog.lanterns, {}, f);
+  }
+  /** One found place, for a link somebody sent. */
+  one(q: number) {
+    return this.client.query(api.fog.one, { q });
+  }
+  onExpedition(day: number, f: (t: Trip) => void) {
+    return this.client.onUpdate(api.fog.expeditionToday, { key: this.key, day }, f);
   }
   lift(lat: number, lon: number, squares: number[]) {
     return this.client.mutation(api.fog.clear, { key: this.key, lat, lon, squares });
