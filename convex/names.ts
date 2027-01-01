@@ -39,6 +39,8 @@ export const rename = mutation({
     if (mine) await ctx.db.patch(mine._id, { nick, plain, at: now });
     else await ctx.db.insert("names", { explorer: me._id, nick, plain, at: now });
     await ctx.db.patch(me._id, { nick });
+    const lamp = await ctx.db.query("lamps").withIndex("by_explorer", (q) => q.eq("explorer", me._id)).unique();
+    if (lamp) await ctx.db.patch(lamp._id, { nick });
     return nick;
   },
 });

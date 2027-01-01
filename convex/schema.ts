@@ -1,6 +1,8 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
+const taken = v.object({ day: v.number(), finds: v.record(v.string(), v.number()), squares: v.record(v.string(), v.number()) });
+
 export default defineSchema({
   // The view from space: how clear each 111 km block is, one byte each. 18 rows, one per ten
   // degrees of latitude, so a change re-sends a few thousand bytes, not the planet.
@@ -48,20 +50,31 @@ export default defineSchema({
     .index("by_rank", ["day", "left", "at"]),
 
   // `key` is the visitor's secret, kept in their browser. It never leaves the server.
+  // Hardly ever changes, because every open logbook reads it again when it does. What changes all
+  // the time is in the two tables below.
   explorers: defineTable({
     key: v.string(),
     nick: v.string(),
+    seenAt: v.number(),
+    // Only in rows from before those two tables.
     lat: v.optional(v.number()),
     lon: v.optional(v.number()),
-    seenAt: v.number(),
-    squares: v.number(),
-    finds: v.number(),
-    foundAt: v.number(),
-    allowance: v.number(),
-    allowanceAt: v.number(),
-    // What they have taken today, region by region. Starts again at midnight UTC.
-    today: v.optional(v.object({ day: v.number(), finds: v.record(v.string(), v.number()), squares: v.record(v.string(), v.number()) })),
-  })
-    .index("by_key", ["key"])
-    .index("by_seen", ["seenAt"]),
+    squares: v.optional(v.number()),
+    finds: v.optional(v.number()),
+    foundAt: v.optional(v.number()),
+    allowance: v.optional(v.number()),
+    allowanceAt: v.optional(v.number()),
+    today: v.optional(taken),
+  }).index("by_key", ["key"]),
+
+  // How fast each visitor is going, and what they have taken today, region by region (from midnight UTC).
+  paces: defineTable({
+    explorer: v.id("explorers"), squares: v.number(), finds: v.number(), foundAt: v.number(),
+    allowance: v.number(), allowanceAt: v.number(), today: v.optional(taken),
+  }).index("by_explorer", ["explorer"]),
+
+  // Where each lantern is. Small, because everyone online reads all the lit ones each time one moves.
+  lamps: defineTable({ explorer: v.id("explorers"), nick: v.string(), lat: v.number(), lon: v.number(), at: v.number() })
+    .index("by_explorer", ["explorer"])
+    .index("by_at", ["at"]),
 });

@@ -100,14 +100,17 @@ check("a link works for a found place, and not for one nobody has found", linked
 // Names.
 const mine = `Ana ${Math.random().toString(36).slice(2, 8)}`;
 await db.mutation(api.names.rename, { key, name: `  ${mine} ` });
-const renamed = [(await db.query(api.fog.block, { block: here.block }))!.people.find((p) => p.id === me.id)?.nick, (await db.query(api.fog.lanterns, {})).find((l) => l.id === me.id)?.nick];
+await db.mutation(api.fog.move, { key, lat: place.lat, lon: place.lon });
+const renamed = [(await db.query(api.fog.block, { block: here.block }))!.people.find((p) => p.id === me.id)?.nick, (await db.query(api.fog.lanterns, { since: Date.now() - 120_000 })).find((l) => l.id === me.id)?.nick];
 if (r1.first) renamed.push((await db.query(api.fog.findsIn, { tile: place.tile })).find((f) => f.q === place.q)?.nick);
 check("a new name shows on squares, finds and lanterns from before", renamed.every((x) => x === mine));
+const old = await db.query(api.fog.lanterns, { since: Date.now() + 60_000 });
+check("only lanterns lit since the moment asked for come back", old.length === 0);
 check("nobody else can take it", (await refused(db.mutation(api.names.rename, { key: other, name: mine.toUpperCase() }))).includes("already has"));
 const no = await Promise.all(["x", "a".repeat(21), "<b>hi</b>", "You", "f u c k", "sh1t"].map((name) => refused(db.mutation(api.names.rename, { key: other, name }))));
 check("refuses names that are rude, empty, too long or code", no.every((x) => x !== ""));
 await wait(50);
-const all = JSON.stringify([await db.query(api.fog.latest, {}), await db.query(api.fog.lanterns, {}), find, log, pb.people]);
+const all = JSON.stringify([await db.query(api.fog.latest, {}), await db.query(api.fog.lanterns, { since: Date.now() - 120_000 }), find, log, pb.people]);
 check("nobody's secret key leaks", !all.includes(key) && !all.includes(other));
 console.log(bad ? `${bad} FAILED` : "all passed", "as", me.nick, "and", them.nick);
 process.exit(bad ? 1 : 0);
