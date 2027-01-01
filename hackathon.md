@@ -2,6 +2,9 @@
 
 The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
+## Jan 1, 2027, 4:26 pm IST: the backend is online
+- Deployed to Convex cloud, with all 26,282 places loaded. The same 23 checks pass against a separate cloud copy, so nothing on the real planet was taken by a test.
+
 ## Jan 1, 2027, 4:23 pm IST: light enough for the free plan
 - **Two people playing for a minute made Convex read and write 1,358 KB.** At that rate the free plan's 1 GB a month is gone after about a day of play in total. Most of it was one query: each time anyone moved, every open page read the full records of the last 40 people.
 - Positions, and the numbers behind the speed limits, now have small tables of their own. A page reads only the lanterns lit in the last few minutes, and its logbook no longer reloads when its owner moves. The same minute now costs 410 KB, and half as many function calls.
