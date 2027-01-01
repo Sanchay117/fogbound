@@ -59,14 +59,14 @@ export class Places {
     return out.sort((a, b) => a.away - b.away);
   }
   /** Somewhere to start: one of the hand-written places at first, then anywhere at all. */
-  async pick(skip: (q: number) => boolean, drops: number): Promise<Place> {
-    const left = this.wonders.filter((p) => !skip(p.q));
+  async pick(skip: (p: Place) => boolean, drops: number): Promise<Place> {
+    const left = this.wonders.filter((p) => !skip(p));
     if (left.length && (drops < 3 || Math.random() < 0.4)) return left[Math.floor(Math.random() * left.length)];
     // Not weighted by how many places a tile has, or nearly every drop would be in Europe.
     for (let i = 0; i < 6; i++) {
       const t = this.sizes[Math.floor(Math.random() * this.sizes.length)][0];
       await this.tile(t).catch(() => {});
-      const some = (this.tiles.get(t) ?? []).filter((p) => !skip(p.q));
+      const some = (this.tiles.get(t) ?? []).filter((p) => !skip(p));
       if (some.length) return some[Math.floor(Math.random() * some.length)];
     }
     return this.wonders[Math.floor(Math.random() * this.wonders.length)];

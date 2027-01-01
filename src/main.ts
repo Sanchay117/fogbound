@@ -5,13 +5,15 @@ import "./style.css";
 import { Map as GlMap, Marker, setWorkerUrl, type PaddingOptions } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { ConvexError } from "convex/values";
-import { PER_BLOCK, bearing, cellAt, km, squareAt, squaresNear, tilesNear } from "../shared/grid.ts";
+import { PER_BLOCK, bearing, cellAt, km, squareAt, squaresNear, tileAt, tilesNear } from "../shared/grid.ts";
+import { ENOUGH } from "../shared/rules.ts";
 import { Card, type Result } from "./card.ts";
 import { FogLayer, Veil } from "./fog-layer.ts";
 import { Glints } from "./glints.ts";
 import { Net, type Find, type Lantern, type Logged } from "./net.ts";
 import { Places, type Place } from "./places.ts";
 import { found as counted, oops, smoothness, timed } from "./report.ts";
+import { Sky } from "./sky.ts";
 import "./snow.ts";
 import { Where, conditions, paintWeather } from "./where.ts";
 
@@ -35,6 +37,7 @@ let pin: { lat: number; lon: number } | null = null;
 
 const fog = new FogLayer();
 const veil = new Veil($<HTMLCanvasElement>("veil"));
+const sky = new Sky($<HTMLCanvasElement>("sky"), $("night"), calm);
 const places = new Places();
 const where = new Where();
 const loaded = places.load();
@@ -137,7 +140,7 @@ const mapped = where.load().then(async () => {
 function tally() {
   const n = net.finds;
   $("tally").textContent = places.total
-    ? `${n ? `${n.toLocaleString("en")} of ${places.total.toLocaleString("en")} places found so far.` : `${places.total.toLocaleString("en")} places, and nobody has found one yet.`} You can also tap the globe to choose where to land.`
+    ? `${n ? `${n.toLocaleString("en")} of ${places.total.toLocaleString("en")} places found so far.` : `${places.total.toLocaleString("en")} places, and nobody has found one yet.`}${n ? " Tap a light on the globe to visit one." : ""}`
     : "";
 }
 void loaded.then(tally);
@@ -149,6 +152,7 @@ void net.start().then(() => showLamps(lanterns)).catch((e) => {
 let latest: Find[] = [];
 const mine = new Map<number, Logged>();
 const found = new Set<number>(); // by anybody, as far as we know
+const full = new Set<number>(); // regions where this visitor has made their ten discoveries today
 function paintFinds() {
   const all = new Map([...latest, ...net.nearbyFinds(), ...mine.values()].map((f) => [f.q, f]));
   for (const q of all.keys()) found.add(q);
@@ -183,6 +187,7 @@ net.onLogbook((list) => {
     void land(f.lat, f.lon);
   })));
 });
+const ONLY_FOUND = "You can only choose places somebody has found. Drop in to find new ones.";
 let hush = 0;
 function tell(text: string) {
   $("news").textContent = text;
@@ -282,7 +287,7 @@ async function settle() {
 async function dropAnywhere() {
   $<HTMLButtonElement>("drop").disabled = true;
   await loaded;
-  const p = await places.pick((q) => found.has(q), drops);
+  const p = await places.pick((p) => found.has(p.q) || full.has(tileAt(p.lat, p.lon)), drops);
   $<HTMLButtonElement>("drop").disabled = false;
   const way = ((phone() ? -25 + Math.random() * 50 : 20 + Math.random() * 60) * Math.PI) / 180;
   const off = (phone() ? 9.5 : 10.5) + Math.random();
@@ -325,7 +330,7 @@ function toChart() {
   map.flyTo({ center: [c.lng, c.lat], zoom: 4.3, padding: groundPad(), duration: calm ? 0 : 2200, essential: true });
 }
 function backDown() {
-  if (!pin) return;
+  if (!pin) return up();
   show("ground");
   map.flyTo({ center: [pin.lon, pin.lat], zoom: groundZoom(pin.lat), padding: groundPad(), duration: calm ? 0 : 2200, essential: true });
   setTimeout(() => view === "ground" && !card.open && !flying && setDrift(true), calm ? 0 : 3200);
@@ -345,6 +350,10 @@ async function reach(p: Place) {
     r = await net.discover(p.q, c.lat, lonOf(c.lng));
   } catch (e) {
     if (!(e instanceof ConvexError)) oops("discover", e, p); // a ConvexError only means "not yet"
+    else if (e.data === ENOUGH) {
+      full.add(tileAt(p.lat, p.lon));
+      tell(ENOUGH);
+    }
     skipUntil = Date.now() + 2500; // a moment later, try again
     busy = false;
     return;
@@ -406,6 +415,10 @@ function frame(now: number) {
   }
   const pad = groundPad().bottom ?? 0;
   glints.place({ left: 34, top: 60, right: innerWidth - 34, bottom: innerHeight - pad - 46 }, avoid, view === "ground" && !card.open);
+  const mid = map.getCenter();
+  const spot = map.project(mid);
+  const perKm = (512 * 2 ** map.getZoom()) / (40075 * Math.cos((mid.lat * Math.PI) / 180));
+  sky.draw(dt, view === "ground" && map.getZoom() > 7.5, mid.lat, lonOf(mid.lng), spot.x, spot.y, LAMP_KM * perKm, card.open);
   map.triggerRepaint();
   requestAnimationFrame(frame);
 }
@@ -487,7 +500,7 @@ function look(force = false) {
     const d = where.describe(at.lat, at.lon);
     $("title").textContent = d.title;
     $("land").textContent = d.land ?? "Open sea";
-    $("where-text").textContent = view === "chart" ? "Back down" : (d.land ?? "At sea");
+    $("where-text").textContent = view === "chart" ? (pin ? "Back down" : "Back to space") : (d.land ?? "At sea");
     where.drawGlobe($<HTMLCanvasElement>("globe"), at.lat, at.lon);
   }
   if (!weather || km(at.lat, at.lon, weather.lat, weather.lon) > 45) {
@@ -496,9 +509,11 @@ function look(force = false) {
     $("odd").textContent = odd[Math.floor(Math.random() * odd.length)] ?? "";
     $("height").textContent = "";
     paintWeather($("now"), null);
+    sky.set(null);
     conditions(at.lat, at.lon).then((w) => {
       if (weather !== at) return;
       paintWeather($("now"), w);
+      sky.set(w);
       $("height").textContent = w?.height ? `, ${w.height}` : "";
     }).catch((e) => oops("weather", e));
   }
@@ -509,22 +524,29 @@ function tick() {
   if (view === "ground" && !map.isMoving() && map.getZoom() < 7.8) (show("chart"), look(true));
   else if (view === "chart" && !map.isMoving()) {
     if (map.getZoom() >= 8.8) {
-      show("ground");
+      // Zooming in is a way back down, or to something already found. Fresh ground only comes from a drop.
       const c = map.getCenter();
-      pin = { lat: c.lat, lon: lonOf(c.lng) };
-      map.easeTo({ padding: groundPad(), duration: 300 });
-      look(true);
+      const known = [...latest, ...net.nearbyFinds(), ...mine.values()].find((f) => km(c.lat, c.lng, f.lat, f.lon) < 30);
+      if (pin && km(c.lat, c.lng, pin.lat, pin.lon) < 60) {
+        show("ground");
+        pin = { lat: c.lat, lon: lonOf(c.lng) };
+        map.easeTo({ padding: groundPad(), duration: 300 });
+        look(true);
+      } else if (known) void land(known.lat, known.lon);
+      else {
+        tell(ONLY_FOUND);
+        map.easeTo({ zoom: 5.5, duration: calm ? 0 : 900 });
+      }
     } else if (map.getZoom() < 2.6) up();
   } else if (view === "space" && !map.isMoving() && map.getZoom() > spaceZoom(map.getCenter().lat) + 1.4) {
-    const c = map.getCenter();
-    pin = { lat: c.lat, lon: lonOf(c.lng) };
+    pin = null;
     show("chart");
     look(true);
   }
   if (view === "chart" && pin) pinMark.setLngLat([pin.lon, pin.lat]).addTo(map);
   else pinMark.remove();
   const chart = view === "chart";
-  $("where-text").textContent = chart ? "Back down" : ($("land").textContent || "Where am I?");
+  $("where-text").textContent = chart ? (pin ? "Back down" : "Back to space") : ($("land").textContent || "Where am I?");
   lift();
   watch();
   look();
@@ -533,13 +555,13 @@ function tick() {
   const lon = lonOf(c.lng);
   void places.around(c.lat, lon);
   const near = places.near(c.lat, lon, 420);
-  const fresh = near.filter(({ p }) => !found.has(p.q) && !mine.has(p.q));
+  const fresh = near.filter(({ p }) => !found.has(p.q) && !mine.has(p.q) && !full.has(tileAt(p.lat, p.lon)));
   glints.set(fresh, c.lat, lon);
   if (drifting && !steering && fresh[0]) heading = (bearing(c.lat, lon, fresh[0].p.lat, fresh[0].p.lon) * Math.PI) / 180;
-  if (!card.open) avoid = [$("ground"), $("where"), $("finds")].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - 20, right: r.right + 20, top: r.top - 26, bottom: r.bottom + 26 }));
+  if (!card.open) avoid = [$("ground"), $("where"), $("finds"), ...($("news").classList.contains("on") ? [$("news")] : [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - 20, right: r.right + 20, top: r.top - (phone() ? 36 : 26), bottom: r.bottom + (phone() ? 36 : 26) }));
   if (busy || card.open || Date.now() < skipUntil || map.getZoom() < LIFT_FROM) return;
   // Close enough to see it? Places you have been to only open again if you fly to them.
-  const here = near.find(({ p, away }) => away < Math.max(2.4, Math.min(8, p.roll * 0.4)) && (flying ? p.q === flying.q : !seen.has(p.q) && !mine.has(p.q)));
+  const here = near.find(({ p, away }) => away < Math.max(2.4, Math.min(8, p.roll * 0.4)) && (flying ? p.q === flying.q : !seen.has(p.q) && !mine.has(p.q)) && (found.has(p.q) || !full.has(tileAt(p.lat, p.lon))));
   if (here && !(flying && map.isMoving() && here.away > 1.2)) void reach(here.p);
   else if (flying && !map.isMoving()) flying = null;
 }
@@ -590,13 +612,15 @@ for (const ev of ["dragstart", "zoomstart"] as const)
 map.on("click", (e) => {
   if (view === "falling" || card.open) return;
   const hit = map.getLayer("finds") && map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ["finds", "find-names"] })[0];
-  if (hit && view !== "space") {
+  if (hit) {
     const [lon, lat] = (hit.geometry as unknown as { coordinates: [number, number] }).coordinates;
     void places.around(lat, lon).then(() => {
       const p = places.byId(Number(hit.properties.q), lat, lon);
-      if (p) follow(p);
+      if (p && view === "ground") follow(p);
+      else void land(lat, lon);
     });
-  } else if (view !== "ground") void land(e.lngLat.lat, lonOf(e.lngLat.lng));
+  } else if (view === "space") void dropAnywhere();
+  else if (view === "chart") tell(ONLY_FOUND);
 });
 addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return; // the logbook or a photo has the keys

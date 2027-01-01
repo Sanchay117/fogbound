@@ -1,3 +1,4 @@
+import { sun } from "./sky.ts";
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
 import { PER_BLOCK, SIDE, centre, getBit, setBit, squareCentre } from "../shared/grid.ts";
 
@@ -70,6 +71,7 @@ uniform float u_time;
 uniform float u_zoom;
 uniform float u_globe;
 uniform vec3 u_eye;
+uniform vec3 u_sun;
 uniform vec4 u_new[${MAX_NEW}];
 uniform float u_shell;
 uniform float u_horizon;
@@ -110,7 +112,7 @@ void main(){
     float in_=1.-smoothstep(limb,mix(limb,1.,.45),f);
     float m=(f<limb?out_*out_*out_:in_*in_)*(.66+.7*gn(p*3.5+u_time*.03))*u_globe;
     m=clamp(m,0.,1.);
-    o=vec4(vec3(.955,.970,.966)*m,m);
+    o=vec4(vec3(.955,.970,.966)*mix(vec3(.66,.73,.85),vec3(1.),smoothstep(-.2,.14,dot(p,u_sun)))*m,m);
     return;
   }
   float a=fog(p,z);
@@ -142,6 +144,8 @@ void main(){
   // A faint shade where fog stands over cleared ground.
   float rim=smoothstep(.0,.5,d)*(1.-smoothstep(.5,1.,d));
   col-=rim*vec3(.10,.07,.06);
+  // Night on the far side from the sun, as it is right now.
+  col*=mix(vec3(1.),mix(vec3(.50,.58,.74),vec3(1.),smoothstep(-.2,.14,dot(p,u_sun))),u_globe);
   // From space the fog is thin enough to guess at the land below. Close up it is solid.
   float al=d*mix(.985,clamp(.845+a*.34+.10*(1.-smoothstep(u_horizon,mix(u_horizon,1.,.4),facing)),.70,.97),u_globe);
   o=vec4(col*al,al);
@@ -433,6 +437,8 @@ export class FogLayer implements CustomLayerInterface {
     const c = this.map.getCenter();
     const la = (c.lat * Math.PI) / 180;
     const lo = (c.lng * Math.PI) / 180;
+    const s = sun();
+    gl.uniform3f(u("u_sun"), Math.cos(s.lat * rad) * Math.sin(s.lon * rad), Math.sin(s.lat * rad), Math.cos(s.lat * rad) * Math.cos(s.lon * rad));
     gl.uniform3f(u("u_eye"), Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo));
     const [px, py, pz, pw] = d.clippingPlane;
     gl.uniform1f(u("u_horizon"), Math.max(0, Math.min(0.97, -pw / (Math.hypot(px, py, pz) || 1))));

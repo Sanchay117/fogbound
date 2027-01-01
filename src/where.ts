@@ -123,7 +123,10 @@ const DRAWN: Record<Sky, string> = {
   cloud: CLOUD, mist: "M4 8h16M6.5 12h11M4 16h16",
   rain: CLOUD + "M8.5 18.5l-1 2.5M12.5 18.5l-1 2.5M16.5 18.5l-1 2.5", snow: CLOUD + "M8 19.8h.01M12 21h.01M16 19.8h.01", storm: CLOUD + "M12.6 14l-2.4 4h3.4l-2.2 3.8",
 };
-export type Weather = { time: string; air: string; height: string; icon: Sky };
+/** `amount` is how hard it is raining or snowing, 0 to 1. `wind` is in km/h, `from` in degrees. */
+export type Weather = { time: string; air: string; height: string; icon: Sky; amount: number; wind: number; from: number };
+const LIGHT = new Set([51, 56, 71, 77, 80, 85]);
+const HEAVY = new Set([55, 65, 67, 75, 82, 86, 96, 99]);
 const asked = new Map<string, Promise<Weather | null>>();
 /** The weather there at this moment. Places within about a kilometre share an answer for ten minutes. */
 export function conditions(lat: number, lon: number): Promise<Weather | null> {
@@ -137,15 +140,16 @@ export function conditions(lat: number, lon: number): Promise<Weather | null> {
   return p;
 }
 async function read(lat: number, lon: number): Promise<Weather | null> {
-  const q = new URLSearchParams({ latitude: lat.toFixed(2), longitude: lon.toFixed(2), current: "temperature_2m,weather_code,is_day,wind_speed_10m", timezone: "auto" });
+  const q = new URLSearchParams({ latitude: lat.toFixed(2), longitude: lon.toFixed(2), current: "temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m", timezone: "auto" });
   const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q, { signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error(`The weather service answered ${r.status}`);
-  const d = (await r.json()) as { utc_offset_seconds: number; elevation: number; current: { temperature_2m: number; weather_code: number; is_day: number; wind_speed_10m: number } };
+  const d = (await r.json()) as { utc_offset_seconds: number; elevation: number; current: { temperature_2m: number; weather_code: number; is_day: number; wind_speed_10m: number; wind_direction_10m: number } };
   const there = new Date(Date.now() + d.utc_offset_seconds * 1000);
   const time = there.toLocaleTimeString("en", { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).toLowerCase().replace(" ", "\u00a0");
   const [, sky, icon] = SKY.find(([c]) => d.current.weather_code <= c) ?? SKY[2];
   const wind = d.current.wind_speed_10m;
   return {
+    wind, from: d.current.wind_direction_10m ?? 0, amount: LIGHT.has(d.current.weather_code) ? 0.35 : HEAVY.has(d.current.weather_code) ? 1 : 0.65,
     time, icon: icon === "sun" && !d.current.is_day ? "moon" : icon,
     air: [`${Math.round(d.current.temperature_2m)}\u00a0°C`, sky, wind >= 62 ? "a gale blowing" : wind >= 39 ? "strong wind" : ""].filter(Boolean).join(", "),
     height: d.elevation > 30 ? `${Math.round(d.elevation).toLocaleString("en")}\u00a0m\u00a0up` : d.elevation < -5 ? `${Math.round(-d.elevation)}\u00a0m below the sea` : "",
