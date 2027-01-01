@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7
 - **Started:** 2027-01-01T08:16:42Z
-- **Last updated:** 2027-01-01T16:18:59Z
+- **Last updated:** 2027-01-01T16:27:09Z
 
 ## Partner evidence
 
@@ -97,3 +97,10 @@ Made the demo video (https://youtu.be/3lO8Q2u-DYg, 1 min 31 s). It was filmed in
 of the game with its own Convex backend, so it used up no first find on the real planet.
 Played the game through in Firefox as well as Chrome: dropping, a shared link, the card, photos
 and a voice all work there, with no errors.
+
+### 2027-01-01 - 8b1ea74
+The fog could disappear for good. A browser may take the graphics away from a page and give them
+back, as phones do when you switch apps. The map rebuilt itself after that, but the fog did not,
+so the whole Earth was bare until a reload. Found by looking at the live page, then reproduced by
+taking the graphics away on purpose: in space, during the fall and on the ground, the fog now
+comes back (`src/main.ts`, `src/fog-layer.ts`).
