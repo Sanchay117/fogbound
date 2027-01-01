@@ -6,6 +6,7 @@ The whole Earth starts under fog, and everyone online shares the same planet. Dr
 
 ## Jan 1, 2027, 4:26 pm IST: the game is online
 - The page is on Vercel, built from this repository.
+- A shared link now shows a picture: the game's own globe, with a clearing drawn in for the picture.
 - Deployed to Convex cloud, with all 26,282 places loaded. The same 23 checks pass against a separate cloud copy, so nothing on the real planet was taken by a test.
 
 ## Jan 1, 2027, 4:23 pm IST: light enough for the free plan
@@ -62,4 +63,4 @@ The first version had squares 111 km wide and let you name them. It was pretty, 
 - Names are checked against a list of English swear words only.
 
 ## Not done yet
-- A test on a real phone, and a picture for when the link is shared.
+- A test on a real phone.
