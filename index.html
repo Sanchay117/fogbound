@@ -27,10 +27,16 @@
       </section>
     </main>
 
-    <button id="where" aria-label="Where am I?">
-      <canvas id="globe" width="192" height="192" aria-hidden="true"></canvas>
-      <span id="where-text">Where am I?</span>
-    </button>
+    <div id="side">
+      <button id="where" aria-label="Where am I?">
+        <canvas id="globe" width="192" height="192" aria-hidden="true"></canvas>
+        <span id="where-text">Where am I?</span>
+      </button>
+      <button id="finds" hidden></button>
+      <button id="sound" aria-label="Sound" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" /><path class="yes" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /><path class="no" d="m16 9.5 5 5m0-5-5 5" /></svg>
+      </button>
+    </div>
 
     <section id="ground">
       <h2 id="title"></h2>
@@ -38,6 +44,7 @@
       <p id="now" class="sky"></p>
       <p id="odd"></p>
       <p id="who"></p>
+      <button id="mate" hidden></button>
       <div class="moves">
         <button id="again">Drop somewhere else</button>
         <button id="drift" aria-pressed="true">Stop</button>
@@ -47,7 +54,6 @@
 
     <article id="card" aria-live="polite" hidden></article>
     <p id="news" role="status"></p>
-    <button id="finds" hidden></button>
     <dialog id="log" aria-labelledby="log-title">
       <h2 id="log-title">Your finds</h2>
       <form id="naming">

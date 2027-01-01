@@ -19,7 +19,9 @@ import { found as counted, oops, smoothness, timed } from "./report.ts";
 import { Sky } from "./sky.ts";
 import "./snow.ts";
 import { TOTALS } from "../shared/totals.ts";
-import { Where, conditions, paintWeather } from "./where.ts";
+import { Mates, type Mate } from "./mates.ts";
+import { Sound } from "./sound.ts";
+import { Where, conditions, far, paintWeather, type Weather } from "./where.ts";
 
 setWorkerUrl(workerUrl);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -41,7 +43,8 @@ let pin: { lat: number; lon: number } | null = null;
 
 const fog = new FogLayer();
 const veil = new Veil($<HTMLCanvasElement>("veil"));
-const sky = new Sky($<HTMLCanvasElement>("sky"), $("night"), calm);
+const sound = new Sound();
+const sky = new Sky($<HTMLCanvasElement>("sky"), $("night"), calm, () => sound.thunder());
 const places = new Places();
 const where = new Where();
 const loaded = places.load();
@@ -55,13 +58,15 @@ const net = new Net({
 // ---------- the map ----------
 
 const phone = () => innerWidth < 720;
+/** What the words on the first screen leave for the planet on a phone. They may overlap its foot a little. */
+const free = () => Math.max(innerHeight * 0.38, innerHeight - $("intro").offsetHeight - 58 + 14);
 const spacePad = (): PaddingOptions =>
-  phone() ? { top: 0, bottom: innerHeight * 0.47, left: 0, right: 0 } : { top: 0, bottom: 0, left: innerWidth * 0.36, right: 0 };
+  phone() ? { top: 0, bottom: innerHeight - free(), left: 0, right: 0 } : { top: 0, bottom: 0, left: innerWidth * 0.36, right: 0 };
 const groundPad = (): PaddingOptions => ({ top: 0, bottom: phone() ? 210 : 0, left: 0, right: 0 });
 const cardPad = (): PaddingOptions => (phone() ? { top: 0, bottom: innerHeight * 0.66, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 440 });
 /** The planet fills the same space whichever latitude faces us: this projection draws it bigger away from the equator. */
 const spaceZoom = (lat = 12) => {
-  const room = phone() ? Math.min(innerWidth * 0.98, innerHeight * 0.5) : Math.min(innerWidth * 0.62, innerHeight);
+  const room = phone() ? Math.min(innerWidth * 0.98, free()) : Math.min(innerWidth * 0.62, innerHeight);
   return Math.log2((room * 0.96 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512);
 };
 /** The zoom at which a circle of `radius` km fills `share` of the free part of the screen. */
@@ -99,7 +104,8 @@ map.touchZoomRotate.disableRotation();
 map.on("error", (e) => oops("map", e.error));
 map.on("webglcontextlost", () => oops("map", new Error("The graphics card dropped the map")));
 map.setPadding(spacePad());
-if (import.meta.env.DEV) Object.assign(window, { map, net, places, where, fog, look: () => ({ view, drifting, flying, drops }) });
+map.getCanvas().after($("night"), $("sky")); // above the ground, below the lanterns, so those shine at night
+if (import.meta.env.DEV) Object.assign(window, { map, net, places, where, fog, sound, look: () => ({ view, drifting, flying, drops }) });
 const setData = (id: string, features: unknown[]) => (map.getSource(id) as unknown as { setData(d: unknown): void }).setData({ type: "FeatureCollection", features });
 
 const ready = new Promise<void>((r) => map.once("style.load", () => r()));
@@ -143,12 +149,13 @@ const mapped = where.load().then(async () => {
 
 function tally() {
   const n = net.finds;
+  const others = mates?.list.length ?? 0;
   $("tally").textContent = places.total
-    ? `${n ? `${n.toLocaleString("en")} of ${places.total.toLocaleString("en")} places found so far.` : `${places.total.toLocaleString("en")} places, and nobody has found one yet.`}${n ? " Tap a light on the globe to visit one." : ""}`
+    ? `${n ? `${n.toLocaleString("en")} of ${places.total.toLocaleString("en")} places found so far.` : `${places.total.toLocaleString("en")} places, and nobody has found one yet.`}${others ? ` ${others === 1 ? "One other person is" : `${others} others are`} out there now. Tap a lantern to join them.` : n ? " Tap a light on the globe to visit one." : ""}`
     : "";
 }
 void loaded.then(tally);
-void net.start().then(() => showLamps(lanterns)).catch((e) => {
+void net.start().then(showLamps).catch((e) => {
   oops("hello", e);
   $("tally").textContent = "Can't reach the others right now. Trying again…";
 });
@@ -201,36 +208,68 @@ function tell(text: string) {
   hush = window.setTimeout(() => $("news").classList.remove("on"), 6000);
 }
 
-const lamps = new Map<string, Marker>();
+// ---------- other people ----------
+
 let lanterns: Lantern[] = [];
-net.onLanterns((list) => showLamps((lanterns = list)));
-setInterval(() => showLamps(lanterns), 15_000);
-function showLamps(list: Lantern[]) {
+let company: string | null = null; // who we are following
+const greeted = new Set<string>();
+const mates = new Mates(map, (m) => void join(m));
+if (import.meta.env.DEV) Object.assign(window, { mates });
+net.onLanterns((list) => ((lanterns = list), showLamps()));
+setInterval(showLamps, 15_000);
+function showLamps() {
   if (!net.me) return; // or our own lantern would look like someone else's
-  const now = Date.now();
-  const live = list.filter((l) => l.id !== net.me?.id && now - l.seenAt < 90_000);
-  for (const [id, m] of lamps)
-    if (!live.some((l) => l.id === id)) {
-      m.remove();
-      lamps.delete(id);
-    }
-  for (const l of live) {
-    const had = lamps.get(l.id);
-    if (had) had.setLngLat([l.lon, l.lat]);
-    else {
-      const el = document.createElement("button");
-      el.className = "lamp";
-      el.title = `${l.nick} is exploring here`;
-      el.setAttribute("aria-label", `${l.nick} is exploring here. Go to them.`);
-      el.onclick = (e) => {
-        e.stopPropagation();
-        const at = lamps.get(l.id)!.getLngLat();
-        void land(at.lat, at.lng);
-      };
-      lamps.set(l.id, new Marker({ element: el, opacityWhenCovered: "0" }).setLngLat([l.lon, l.lat]).addTo(map));
-    }
+  const before = mates.list.length;
+  mates.set(lanterns, net.me.id);
+  if (mates.list.length !== before) tally();
+}
+/** Go where they are and keep up with them. */
+async function join(m: Mate) {
+  if (card.open || view === "falling") return;
+  company = m.id;
+  steering = false;
+  flying = null;
+  goal = null;
+  const c = map.getCenter();
+  if (view !== "ground" || km(c.lat, c.lng, m.to.lat, m.to.lon) > 90) await land(m.to.lat - 3 / 111.2, m.to.lon, true);
+  else setDrift(true);
+  if (company === m.id) tell(`Following ${m.nick}.`);
+}
+function part() {
+  company = null;
+}
+/** Keeps up with whoever we follow, and says who else is close. */
+function keepUp(lat: number, lon: number) {
+  const b = $<HTMLButtonElement>("mate");
+  const m = mates.get(company);
+  if (company && !m) {
+    part();
+    tell("They have gone home. You are on your own again.");
+  }
+  if (m) {
+    const away = km(lat, lon, m.to.lat, m.to.lon);
+    if (!card.open && !busy && away > 90) void join(m);
+    else if (away > 1) heading = (bearing(lat, lon, m.to.lat, m.to.lon) * Math.PI) / 180;
+    if (calm && !card.open && away > 4) map.jumpTo({ center: [m.to.lon, m.to.lat - 2 / 111.2] });
+    b.textContent = `Following ${m.nick}. Go my own way`;
+    b.hidden = false;
+    return;
+  }
+  const near = mates.nearest(lat, lon);
+  b.hidden = !near || near.away > 400;
+  if (b.hidden) return;
+  b.textContent = `Follow ${near.m.nick}, ${far(near.away)} away`;
+  if (near.away < 60 && !greeted.has(near.m.id)) {
+    greeted.add(near.m.id);
+    tell(`${near.m.nick} is exploring close by.`);
   }
 }
+$("mate").onclick = () => {
+  if (company) return void part();
+  const c = map.getCenter();
+  const near = mates.nearest(c.lat, lonOf(c.lng));
+  if (near) void join(near.m);
+};
 
 // ---------- collections, today's five, and links from friends ----------
 
@@ -323,7 +362,11 @@ const setDrift = (on: boolean) => {
 const card = new Card($("card"), () => void leaveCard(), () => openLog(true));
 
 /** Falls through the fog and lands at a point. */
-const land = (lat: number, lon: number) => (view === "falling" ? Promise.resolve() : timed("Drop through the fog", () => fall(lat, lon)));
+const land = (lat: number, lon: number, together = false) => {
+  if (view === "falling") return Promise.resolve();
+  if (!together) part();
+  return timed("Drop through the fog", () => fall(lat, lon));
+};
 async function fall(lat: number, lon: number) {
   await ready;
   if ((view as View) === "falling") return;
@@ -332,6 +375,7 @@ async function fall(lat: number, lon: number) {
   flying = null;
   card.hide();
   drops++;
+  sound.falling();
   void places.around(lat, lon);
   net.watchTiles(tilesNear(lat, lon, 4));
   const zoom = groundZoom(lat);
@@ -387,6 +431,7 @@ function follow(p: Place) {
   const c = map.getCenter();
   const away = km(c.lat, c.lng, p.lat, p.lon);
   setDrift(false);
+  part();
   steering = false;
   flying = p;
   const duration = calm ? 0 : Math.min(7500, Math.max(1300, 900 + away * 65));
@@ -394,6 +439,7 @@ function follow(p: Place) {
 }
 function up() {
   setDrift(false);
+  part();
   flying = null;
   card.hide();
   show("space");
@@ -410,6 +456,7 @@ function toChart() {
   const c = map.getCenter();
   if (view === "ground") pin = { lat: c.lat, lon: lonOf(c.lng) };
   setDrift(false);
+  part();
   flying = null;
   card.hide();
   show("chart");
@@ -449,6 +496,7 @@ async function reach(p: Place) {
   if (!r.again) counted(p.kind, r.first);
   seen.add(p.q);
   fog.roll(p.lat, p.lon, p.roll);
+  if (!r.again) sound.chime(r.first);
   const set = setOf(p.kind);
   const have = new Set([...mine.values()].filter((f) => setOf(f.kind) === set).map((f) => f.q)).add(p.q).size;
   if (goal?.q === p.q) goal = null;
@@ -504,11 +552,15 @@ function frame(now: number) {
     const c = map.getCenter();
     if (view === "space") map.setCenter([c.lng + dt * 2.4, c.lat]);
     else if (view === "ground" && drifting && !card.open) {
-      // About 34 pixels a second, whatever the zoom.
-      const deg = (34 * dt * 360) / (512 * 2 ** map.getZoom());
+      // About 34 pixels a second, whatever the zoom. Faster to catch up with somebody, and still once beside them.
+      const m = mates.get(company);
+      const gap = m ? km(c.lat, c.lng, m.to.lat, m.to.lon) : 0;
+      const pace = m ? Math.max(0, Math.min(4, (gap - 2) / 3)) : 1;
+      const deg = (34 * pace * dt * 360) / (512 * 2 ** map.getZoom());
       map.setCenter([c.lng + Math.sin(heading) * deg, Math.max(-80, Math.min(80, c.lat + Math.cos(heading) * deg * Math.cos((c.lat * Math.PI) / 180)))]);
     }
   }
+  mates.glide(dt);
   const pad = groundPad().bottom ?? 0;
   glints.place({ left: 34, top: 60, right: innerWidth - 34, bottom: innerHeight - pad - 46 }, avoid, view === "ground" && !card.open);
   const mid = map.getCenter();
@@ -577,6 +629,8 @@ function watch() {
 let lookedAt = { lat: 99, lon: 999 };
 let asOf = 0;
 let weather: { lat: number; lon: number } | null = null;
+let air: Weather | null = null;
+let shore = 0;
 /** The words in the corner: where this is, what it is like there now, and who cleared it. */
 function look(force = false) {
   if (view !== "ground" && view !== "chart") return;
@@ -598,6 +652,7 @@ function look(force = false) {
     $("land").textContent = d.land ?? "Open sea";
     $("where-text").textContent = view === "chart" ? (pin ? "Back down" : "Back to space") : (d.land ?? "At sea");
     where.drawGlobe($<HTMLCanvasElement>("globe"), at.lat, at.lon);
+    shore = where.sea(at.lat, at.lon);
   }
   if (!weather || km(at.lat, at.lon, weather.lat, weather.lon) > 45) {
     weather = at;
@@ -605,11 +660,11 @@ function look(force = false) {
     $("odd").textContent = odd[Math.floor(Math.random() * odd.length)] ?? "";
     $("height").textContent = "";
     paintWeather($("now"), null);
-    sky.set(null);
+    sky.set((air = null));
     conditions(at.lat, at.lon).then((w) => {
       if (weather !== at) return;
       paintWeather($("now"), w);
-      sky.set(w);
+      sky.set((air = w));
       $("height").textContent = w?.height ? `, ${w.height}` : "";
     }).catch((e) => oops("weather", e));
   }
@@ -646,6 +701,8 @@ function tick() {
   lift();
   watch();
   look();
+  const wet = air?.icon === "rain" || air?.icon === "storm";
+  sound.around(view === "ground" ? { wind: air?.wind ?? 8, rain: wet ? air!.amount : 0, snow: air?.icon === "snow" ? 1 : 0, sea: shore, high: false } : { wind: 0, rain: 0, snow: 0, sea: 0, high: true });
   if (view !== "ground") return;
   const c = map.getCenter();
   const lon = lonOf(c.lng);
@@ -653,8 +710,9 @@ function tick() {
   const near = places.near(c.lat, lon, 420);
   const fresh = near.filter(({ p }) => p.q === goal?.q || (!found.has(p.q) && !mine.has(p.q) && !full.has(tileAt(p.lat, p.lon))));
   glints.set(fresh, c.lat, lon);
-  if (drifting && !steering && fresh[0]) heading = (bearing(c.lat, lon, fresh[0].p.lat, fresh[0].p.lon) * Math.PI) / 180;
-  if (!card.open) avoid = [$("ground"), $("where"), $("finds"), ...($("news").classList.contains("on") ? [$("news")] : [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - 20, right: r.right + 20, top: r.top - (phone() ? 36 : 26), bottom: r.bottom + (phone() ? 36 : 26) }));
+  keepUp(c.lat, lon);
+  if (drifting && !company && !steering && fresh[0]) heading = (bearing(c.lat, lon, fresh[0].p.lat, fresh[0].p.lon) * Math.PI) / 180;
+  if (!card.open) avoid = [$("ground"), $("where"), $("finds"), $("sound"), ...($("news").classList.contains("on") ? [$("news")] : [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - 20, right: r.right + 20, top: r.top - (phone() ? 36 : 26), bottom: r.bottom + (phone() ? 36 : 26) }));
   if (busy || card.open || Date.now() < skipUntil || map.getZoom() < LIFT_FROM) return;
   // Close enough to see it? Places you have been to only open again if you fly to them.
   const here = near.find(({ p, away }) => away < Math.max(2.4, Math.min(8, p.roll * 0.4)) && (p.q === goal?.q || (flying ? p.q === flying.q : !seen.has(p.q) && !mine.has(p.q))) && (found.has(p.q) || !full.has(tileAt(p.lat, p.lon))));
@@ -685,7 +743,14 @@ $("drop").onclick = () => {
 };
 $("again").onclick = () => void dropAnywhere();
 $("up").onclick = up;
-$("drift").onclick = () => setDrift(!drifting);
+$("drift").onclick = () => {
+  part();
+  setDrift(!drifting);
+};
+const showSound = () => $("sound").setAttribute("aria-pressed", String(sound.on));
+showSound();
+$("sound").onclick = () => (sound.toggle(), showSound());
+for (const ev of ["click", "keydown"] as const) addEventListener(ev, () => sound.start(), { once: true, capture: true });
 $("where").onclick = () => (view === "chart" ? backDown() : toChart());
 /** Everything you found, and the name others see on it. */
 function openLog(naming = false) {
@@ -710,6 +775,7 @@ for (const ev of ["dragstart", "zoomstart"] as const)
   map.on(ev, (e) => {
     if (!(e as { originalEvent?: Event }).originalEvent) return;
     setDrift(false);
+    part();
     flying = null;
   });
 map.on("click", (e) => {
@@ -732,12 +798,16 @@ addEventListener("keydown", (e) => {
   if (view === "ground" && !card.open && e.key in turn) {
     heading = turn[e.key];
     steering = true;
+    part();
     flying = null;
     setDrift(true);
     e.preventDefault();
     e.stopPropagation();
   }
 }, true);
+new ResizeObserver(() => {
+  if (phone() && view === "space" && !map.isMoving()) map.jumpTo({ zoom: spaceZoom(map.getCenter().lat), padding: spacePad() });
+}).observe($("intro"));
 addEventListener("resize", () => {
   if (view === "space") map.jumpTo({ zoom: spaceZoom(map.getCenter().lat), padding: spacePad() });
   else if (!card.open) map.setPadding(groundPad());

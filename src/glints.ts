@@ -77,6 +77,9 @@ export class Glints {
       const flip = clash(x - wide + 24) < clash(x - 24);
       e.el.classList.toggle("flip", flip);
       const left = flip ? x - wide + 24 : x - 24;
+      // Where neither side has room, the words slide a little under their light rather than off the screen.
+      const over = Math.max(-26, Math.min(26, Math.max(0, 6 - left) - Math.max(0, left + wide - innerWidth + 6)));
+      e.text.style.translate = over ? `${over.toFixed(0)}px` : "";
       for (let tries = 0; tries < 4; tries++) {
         const hit = set.find((o) => Math.abs(o.y - y) < 40 && left < o.right && left + wide > o.left);
         if (!hit) break;

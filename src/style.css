@@ -20,7 +20,7 @@ body {
 }
 #map, #veil { position: fixed; inset: 0; width: 100%; height: 100%; }
 #map { font-family: var(--text); background: none; }
-#night, #sky { position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+#night, #sky { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #night[hidden], #sky[hidden] { display: none; }
 #night { background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(255, 186, 84, .13) 0, rgba(74, 52, 40, .16) calc(var(--r, 200px) * .55), rgba(12, 20, 40, .62) calc(var(--r, 200px) * 1.15), rgba(7, 13, 30, .8) calc(var(--r, 200px) * 2.1)); }
 #veil { pointer-events: none; visibility: hidden; z-index: 2; }
@@ -76,13 +76,16 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 #again { color: var(--flare-deep); }
 body[data-view="chart"] :is(#drift, #who) { display: none; }
 
-#where, #finds { position: fixed; z-index: 4; right: var(--edge); border-radius: 10px; background: rgba(239, 243, 242, .95); font-size: 15px; font-weight: 600; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; }
-#where { top: 22px; width: 132px; padding: 12px 10px 11px; line-height: 1.2; }
-#where:hover, #finds:hover { background: #fbfdfc; }
+#side { position: fixed; z-index: 4; right: var(--edge); top: 22px; width: 132px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; transition: opacity .5s, visibility .5s; }
+#side > * { pointer-events: auto; border-radius: 10px; background: rgba(239, 243, 242, .95); font-size: 15px; font-weight: 600; }
+#side > :hover { background: #fbfdfc; }
+#where { width: 100%; padding: 12px 10px 11px; line-height: 1.2; }
 #globe { display: block; width: 92px; height: 92px; margin: 0 auto 8px; }
-#finds { top: 186px; width: 132px; padding: 11px 10px; }
-body[data-view="space"] #finds { top: 22px; }
-body:is([data-view="ground"], [data-view="chart"]) :is(#where, #finds), body[data-view="space"] #finds { opacity: 1; visibility: visible; }
+#finds { width: 100%; padding: 11px 10px; }
+#sound { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+#sound[aria-pressed="true"] .no, #sound[aria-pressed="false"] .yes { display: none; }
+body[data-view="space"] #where, #finds[hidden] { display: none; }
+body[data-view="falling"] #side { opacity: 0; visibility: hidden; }
 
 .light { display: block; filter: drop-shadow(0 0 5px rgba(22, 40, 45, .55)); flex: none; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #fff 0 9%, #ffe2a3 16%, rgba(255, 180, 60, .62) 30%, rgba(255, 168, 40, 0) 70%); }
 #glints { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
@@ -183,7 +186,7 @@ body:is([data-view="ground"], [data-view="chart"]) :is(#where, #finds), body[dat
 #card .foot .go { flex: 1; width: auto; padding-inline: 12px; }
 #today { margin-top: 14px; padding: 8px 0; font-size: 17px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 #today:hover { color: var(--flare-deep); }
-#today[hidden] { display: none; }
+#today[hidden] { display: block; visibility: hidden; } /* keeps its place, so nothing jumps */
 #trip, .sending { margin: auto; width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px; border: 0; border-radius: 12px; background: #f4f7f5; color: var(--ink); overflow-y: auto; }
 #trip::backdrop, .sending::backdrop { background: rgba(22, 40, 45, .45); }
 #trip h2 { font: 400 30px/1.1 var(--display); margin-bottom: 8px; }
@@ -205,17 +208,24 @@ body:is([data-view="ground"], [data-view="chart"]) :is(#where, #finds), body[dat
 .paper img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .says { margin-top: 10px; font-size: 15px; color: var(--ink-soft); overflow-wrap: anywhere; }
 .sending .ways { margin-top: 10px; }
+.sending .ways > * { flex: 1 1 40%; text-align: center; }
 #credit { position: fixed; z-index: 3; left: var(--edge); right: var(--edge); bottom: 12px; font-size: 12px; line-height: 1.35; color: var(--ink); }
 #credit span { padding: 2px 6px; margin-left: -6px; border-radius: 4px; background: rgba(239, 243, 242, .8); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 #credit a { color: inherit; }
 
-.lamp { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0 12%, var(--lamp) 20%, rgba(255, 180, 60, .45) 38%, rgba(255, 180, 60, 0) 70%); }
+.lamp { position: relative; width: 44px; height: 44px; padding: 0; }
+.lamp i { position: absolute; inset: 3px; border-radius: 50%; background: radial-gradient(circle, #fff3d6 0 10%, var(--lamp) 17%, rgba(255, 180, 60, .45) 34%, rgba(255, 180, 60, 0) 70%); animation: shimmer 3.4s ease-in-out infinite; }
+.lamp span { position: absolute; top: 37px; left: 50%; translate: -50%; padding: 2px 8px 3px; border-radius: 6px; background: var(--ink); color: #ffe9bd; font-size: 14px; font-weight: 600; white-space: nowrap; }
+body[data-view="space"] .lamp:not(:hover, :focus-visible) span { opacity: 0; }
+#mate { padding: 7px 0 3px; font-size: 15px; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+#mate:hover { color: var(--flare-deep); }
+#mate[hidden] { display: none; }
 
 body:not([data-view="space"]) #intro { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .5s, visibility .5s; }
 body:not([data-view="space"]) #intro > * { pointer-events: none; }
 body:is([data-view="ground"], [data-view="chart"]) #ground { opacity: 1; visibility: visible; translate: 0 0; }
 
-body:has(#card:not([hidden])) :is(#ground, #where, #finds) { opacity: 0; visibility: hidden; }
+body:has(#card:not([hidden])) :is(#ground, #side) { opacity: 0; visibility: hidden; }
 
 @media (max-width: 719px) {
   #intro { top: auto; bottom: 58px; translate: none; width: auto; right: var(--edge); }
@@ -227,10 +237,13 @@ body:has(#card:not([hidden])) :is(#ground, #where, #finds) { opacity: 0; visibil
   #ground { bottom: 46px; padding: 13px 15px 5px; }
   #ground h2 { font-size: 20px; }
   #ground p { margin-top: 4px; font-size: 14.5px; }
-  #where { top: 12px; right: 12px; width: 88px; padding: 8px 6px; font-size: 13px; }
+  #side { top: 12px; right: 12px; width: 88px; gap: 6px; }
+  #where { padding: 8px 6px; font-size: 13px; }
   #globe { width: 62px; height: 62px; margin-bottom: 5px; }
-  #finds { top: 124px; right: 12px; width: 88px; padding: 9px 6px; font-size: 13px; }
-  body[data-view="space"] #finds { top: 12px; }
+  #finds { padding: 9px 6px; font-size: 13px; }
+  .lamp span { font-size: 13px; }
+  #intro .tally { min-height: 2.8em; }
+  #today { margin-top: 2px; padding: 6px 0; font-size: 16px; }
   #card { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 69vh; border-radius: 14px 14px 0 0; }
   #card .body { padding: 14px 18px 18px; }
   #card h2 { font-size: 29px; }
@@ -249,7 +262,7 @@ body:has(#card:not([hidden])) :is(#ground, #where, #finds) { opacity: 0; visibil
   #credit { font-size: 11px; bottom: 8px; }
 }
 @media (max-width: 719px) and (max-height: 600px) { .pic { height: 128px; } #card .body { padding-top: 11px; } .fact { font-size: 18px; } }
-@media (max-height: 800px) { #latest { display: none; } }
+@media (max-height: 900px) { #latest { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 @media (max-width: 719px) and (max-height: 600px) { #intro .tally { display: none; } #today { margin-top: 6px; } }
