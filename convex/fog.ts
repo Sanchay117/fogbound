@@ -1,13 +1,15 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
-import { BANDS, CELLS, bandBytes, bandOf, bandStart, cellAt, centre, getBit, km, setBit } from "../shared/grid.ts";
-import { LAND } from "../shared/land.ts";
-import { checkName, nickname } from "./words.ts";
+import type { Doc } from "./_generated/dataModel";
+import { BANDS, CELLS, PER_BLOCK, bandEnd, bandOf, bandStart, getBit, km, setBit, squareCentre, squaresNear } from "../shared/grid.ts";
+import { nickname } from "./words.ts";
 
-const BURST = 40; // squares a visitor can clear straight away
-const PER_SECOND = 0.8; // and how fast that refills
-const REACH_KM = 320; // squares must be close to where the visitor says they are
-const HIDE_AFTER = 2; // reports before a name is hidden
+const BURST = 400; // small squares a visitor can clear straight away
+const PER_SECOND = 6; // and how fast that refills
+const REACH_KM = 130; // squares must be close to where the visitor says they are
+const FIND_EVERY_MS = 2000;
+const STEP = 20; // squares cleared in a block before the view from space hears about it again
+const OTHERS = 255; // after 254 people in one block, the rest share a number
 
 const need = async (ctx: MutationCtx, key: string) => {
   const me = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
@@ -24,52 +26,108 @@ export const hello = mutation({
     const old = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (old) {
       await ctx.db.patch(old._id, { seenAt: now });
-      return { id: old._id, nick: old.nick, cleared: old.cleared };
+      return { id: old._id, nick: old.nick };
     }
     const nick = nickname(Math.random(), Math.random());
-    const id = await ctx.db.insert("explorers", { key, nick, seenAt: now, cleared: 0, allowance: BURST, allowanceAt: now });
-    return { id, nick, cleared: 0 };
+    const id = await ctx.db.insert("explorers", { key, nick, seenAt: now, squares: 0, finds: 0, foundAt: 0, allowance: BURST, allowanceAt: now });
+    return { id, nick };
   },
 });
 
-/** Lifts the fog from squares near the visitor. Tells them which ones they were first to. */
+/** Opens squares, and tells the view from space once enough has changed. Returns the new ones. */
+async function open(ctx: MutationCtx, me: Doc<"explorers">, wanted: { block: number; i: number }[], most: number, finds = new Map<number, number>()) {
+  const byBlock = new Map<number, number[]>();
+  for (const { block, i } of wanted) byBlock.set(block, [...(byBlock.get(block) ?? []), i]);
+  let fresh = 0;
+  const news = new Map<number, { block: number; level: number; added: number }[]>();
+  for (const [block, list] of byBlock) {
+    const doc = await ctx.db.query("blocks").withIndex("by_block", (q) => q.eq("block", block)).unique();
+    const bits = doc ? new Uint8Array(doc.bits.slice(0)) : new Uint8Array(PER_BLOCK / 8);
+    const who = doc ? new Uint8Array(doc.who.slice(0)) : new Uint8Array(PER_BLOCK);
+    const people = doc ? [...doc.people] : [];
+    let count = doc?.count ?? 0;
+    const before = count;
+    let n = people.findIndex((p) => p.id === me._id);
+    for (const i of list) {
+      if (getBit(bits, i) || fresh >= most) continue;
+      if (n < 0) n = people.length < OTHERS - 1 ? people.push({ id: me._id, nick: me.nick }) - 1 : OTHERS - 1;
+      setBit(bits, i);
+      who[i] = n + 1;
+      count++;
+      fresh++;
+    }
+    if (count === before) continue;
+    let told = doc?.told ?? 0;
+    if (told === 0 || count - told >= STEP || count === PER_BLOCK) {
+      const band = bandOf(block);
+      news.set(band, [...(news.get(band) ?? []), { block, level: Math.max(1, Math.round((count / PER_BLOCK) * 255)), added: count - told }]);
+      told = count;
+    }
+    const row = { block, bits: bits.buffer, who: who.buffer, people, count, told };
+    if (doc) await ctx.db.patch(doc._id, row);
+    else await ctx.db.insert("blocks", row);
+  }
+  for (const band of new Set([...news.keys(), ...finds.keys()])) {
+    const doc = await ctx.db.query("bands").withIndex("by_band", (q) => q.eq("band", band)).unique();
+    const levels = doc ? new Uint8Array(doc.levels.slice(0)) : new Uint8Array(bandEnd(band) - bandStart(band));
+    let squares = doc?.squares ?? 0;
+    for (const x of news.get(band) ?? []) {
+      levels[x.block - bandStart(band)] = x.level;
+      squares += x.added;
+    }
+    const row = { band, levels: levels.buffer, squares, finds: (doc?.finds ?? 0) + (finds.get(band) ?? 0) };
+    if (doc) await ctx.db.patch(doc._id, row);
+    else await ctx.db.insert("bands", row);
+  }
+  return fresh;
+}
+
+/** Lifts the fog around the visitor. `squares` are block * 400 + the square's place in it. */
 export const clear = mutation({
-  args: { key: v.string(), lat: v.number(), lon: v.number(), cells: v.array(v.number()), near: v.optional(v.string()) },
+  args: { key: v.string(), lat: v.number(), lon: v.number(), squares: v.array(v.number()) },
   handler: async (ctx, a) => {
     const me = await need(ctx, a.key);
     if (!onEarth(a.lat, a.lon)) throw new ConvexError("That is not on Earth.");
     const now = Date.now();
-    let allowance = Math.min(BURST, me.allowance + ((now - me.allowanceAt) / 1000) * PER_SECOND);
-    const here = cellAt(a.lat, a.lon);
-    const first: number[] = [];
-    const wanted = [...new Set(a.cells)].slice(0, 12).filter((c) => {
-      if (!Number.isInteger(c) || c < 0 || c >= CELLS) return false;
-      const m = centre(c);
-      return km(a.lat, a.lon, m.lat, m.lon) <= REACH_KM;
+    const allowance = Math.min(BURST, me.allowance + ((now - me.allowanceAt) / 1000) * PER_SECOND);
+    const wanted = [...new Set(a.squares)].slice(0, 160).flatMap((s) => {
+      if (!Number.isInteger(s) || s < 0 || s >= CELLS * PER_BLOCK) return [];
+      const at = { block: Math.floor(s / PER_BLOCK), i: s % PER_BLOCK };
+      const c = squareCentre(at.block, at.i);
+      return km(a.lat, a.lon, c.lat, c.lon) <= REACH_KM ? [at] : [];
     });
-    const byBand = new Map<number, number[]>();
-    for (const c of wanted) byBand.set(bandOf(c), [...(byBand.get(bandOf(c)) ?? []), c]);
-    for (const [band, cells] of byBand) {
-      const doc = await ctx.db.query("bands").withIndex("by_band", (q) => q.eq("band", band)).unique();
-      const bits = doc ? new Uint8Array(doc.bits.slice(0)) : new Uint8Array(bandBytes(band));
-      let land = doc?.land ?? 0;
-      let changed = false;
-      for (const c of cells) {
-        const i = c - bandStart(band);
-        if (getBit(bits, i) || allowance < 1) continue;
-        allowance -= 1;
-        setBit(bits, i);
-        changed = true;
-        if (getBit(LAND, c)) land++;
-        first.push(c);
-        await ctx.db.insert("squares", { cell: c, explorer: me._id, nick: me.nick, near: c === here ? a.near?.slice(0, 60) : undefined });
-      }
-      if (!changed) continue;
-      if (doc) await ctx.db.patch(doc._id, { bits: bits.buffer, land });
-      else await ctx.db.insert("bands", { band, bits: bits.buffer, land });
+    const fresh = await open(ctx, me, wanted, Math.floor(allowance));
+    await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, allowance: allowance - fresh, allowanceAt: now, squares: me.squares + fresh });
+    return fresh;
+  },
+});
+
+/** Reaching a place. The first visitor ever is written down as its discoverer, and the fog rolls back. */
+export const discover = mutation({
+  args: { key: v.string(), q: v.number(), lat: v.number(), lon: v.number() },
+  handler: async (ctx, a) => {
+    const me = await need(ctx, a.key);
+    const now = Date.now();
+    const place = await ctx.db.query("places").withIndex("by_q", (q) => q.eq("q", a.q)).unique();
+    if (!place) throw new ConvexError("There is nothing like that to find.");
+    if (!onEarth(a.lat, a.lon) || km(a.lat, a.lon, place.lat, place.lon) > Math.max(10, place.roll * 0.6)) throw new ConvexError("You are not close enough yet.");
+    const been = await ctx.db.query("visits").withIndex("by_explorer", (q) => q.eq("explorer", me._id).eq("q", a.q)).unique();
+    const old = await ctx.db.query("finds").withIndex("by_q", (q) => q.eq("q", a.q)).unique();
+    if (been && old) return { first: been.first, again: true, nick: old.nick, visitors: old.visitors };
+    if (now - me.foundAt < FIND_EVERY_MS) throw new ConvexError("One find at a time.");
+    await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, foundAt: now, finds: me.finds + 1 });
+    if (old) {
+      await ctx.db.patch(old._id, { visitors: old.visitors + 1 });
+      await ctx.db.insert("visits", { explorer: me._id, q: a.q, find: old._id, first: false });
+      return { first: false, again: false, nick: old.nick, visitors: old.visitors + 1 };
     }
-    await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, allowance, allowanceAt: now, cleared: me.cleared + first.length });
-    return { first };
+    const { q, tile, name, kind, lat, lon, wonder, roll } = place;
+    const find = await ctx.db.insert("finds", { q, tile, name, kind, lat, lon, wonder, explorer: me._id, nick: me.nick, visitors: 1 });
+    await ctx.db.insert("visits", { explorer: me._id, q, find, first: true });
+    const around = squaresNear(lat, lon, Math.min(45, roll));
+    const fresh = await open(ctx, me, around, around.length, new Map([[Math.min(BANDS - 1, Math.max(0, Math.floor((lat + 90) / 10))), 1]]));
+    await ctx.db.patch(me._id, { squares: me.squares + fresh });
+    return { first: true, again: false, nick: me.nick, visitors: 1 };
   },
 });
 
@@ -82,63 +140,49 @@ export const move = mutation({
   },
 });
 
-export const nameIt = mutation({
-  args: { key: v.string(), cell: v.number(), name: v.string(), lat: v.number(), lon: v.number() },
-  handler: async (ctx, a) => {
-    const me = await need(ctx, a.key);
-    const sq = await ctx.db.query("squares").withIndex("by_cell", (q) => q.eq("cell", a.cell)).unique();
-    if (!sq || sq.explorer !== me._id) throw new ConvexError("Only the first person here can name it.");
-    if (sq.namedAt) throw new ConvexError("This square already has a name.");
-    const checked = checkName(a.name);
-    if (!checked.ok) throw new ConvexError(checked.why);
-    // Pin the name where they were looking, as long as that is inside the square.
-    const spot = onEarth(a.lat, a.lon) && cellAt(a.lat, a.lon) === a.cell ? { lat: a.lat, lon: a.lon } : centre(a.cell);
-    await ctx.db.patch(sq._id, { name: checked.name, namedAt: Date.now(), ...spot });
-    return checked.name;
-  },
-});
-
-export const report = mutation({
-  args: { key: v.string(), cell: v.number() },
-  handler: async (ctx, a) => {
-    const me = await need(ctx, a.key);
-    const sq = await ctx.db.query("squares").withIndex("by_cell", (q) => q.eq("cell", a.cell)).unique();
-    if (!sq?.name) return;
-    const mine = await ctx.db.query("reports").withIndex("by_cell", (q) => q.eq("cell", a.cell).eq("explorer", me._id)).unique();
-    if (mine) return;
-    await ctx.db.insert("reports", { cell: a.cell, explorer: me._id });
-    await ctx.db.patch(sq._id, { reports: (sq.reports ?? 0) + 1 });
-  },
-});
-
 export const band = query({
   args: { band: v.number() },
   handler: async (ctx, { band }) => {
-    if (!Number.isInteger(band) || band < 0 || band >= BANDS) return null;
     const doc = await ctx.db.query("bands").withIndex("by_band", (q) => q.eq("band", band)).unique();
-    return doc ? { bits: doc.bits, land: doc.land } : null;
+    return doc ? { levels: doc.levels, squares: doc.squares, finds: doc.finds } : null;
   },
 });
 
-/** Names on the map, newest first. */
-export const names = query({
+export const block = query({
+  args: { block: v.number() },
+  handler: async (ctx, { block }) => {
+    const doc = await ctx.db.query("blocks").withIndex("by_block", (q) => q.eq("block", block)).unique();
+    return doc ? { bits: doc.bits, who: doc.who, people: doc.people } : null;
+  },
+});
+
+const shown = (f: Doc<"finds">) => ({ q: f.q, name: f.name, kind: f.kind, lat: f.lat, lon: f.lon, nick: f.nick, explorer: f.explorer, visitors: f.visitors, wonder: f.wonder, at: f._creationTime });
+
+/** What has been found in one ten-degree tile. */
+export const findsIn = query({
+  args: { tile: v.number() },
+  handler: async (ctx, { tile }) => (await ctx.db.query("finds").withIndex("by_tile", (q) => q.eq("tile", tile)).take(2000)).map(shown),
+});
+
+/** The newest finds anywhere, for the lights on the globe. */
+export const latest = query({
   args: {},
-  handler: async (ctx) => {
-    const rows = await ctx.db.query("squares").withIndex("by_named", (q) => q.gt("namedAt", 0)).order("desc").take(1000);
-    return rows
-      .filter((r) => r.name && (r.reports ?? 0) < HIDE_AFTER)
-      .map((r) => ({ cell: r.cell, lat: r.lat ?? centre(r.cell).lat, lon: r.lon ?? centre(r.cell).lon, name: r.name!, nick: r.nick, near: r.near, at: r.namedAt! }));
-  },
+  handler: async (ctx) => (await ctx.db.query("finds").order("desc").take(400)).map(shown),
 });
 
-/** Who was first to one square. */
-export const square = query({
-  args: { cell: v.number() },
-  handler: async (ctx, { cell }) => {
-    const r = await ctx.db.query("squares").withIndex("by_cell", (q) => q.eq("cell", cell)).unique();
-    if (!r) return null;
-    const shown = r.name && (r.reports ?? 0) < HIDE_AFTER ? r.name : undefined;
-    return { cell, nick: r.nick, explorer: r.explorer, name: shown, named: !!r.namedAt, at: r._creationTime };
+/** The visitor's own logbook, newest first. */
+export const logbook = query({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const me = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (!me) return [];
+    const rows = await ctx.db.query("visits").withIndex("by_explorer", (q) => q.eq("explorer", me._id)).collect();
+    const out = [];
+    for (const r of rows.sort((a, b) => b._creationTime - a._creationTime).slice(0, 200)) {
+      const f = await ctx.db.get(r.find);
+      if (f) out.push({ ...shown(f), first: r.first });
+    }
+    return out;
   },
 });
 

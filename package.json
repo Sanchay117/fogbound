@@ -11,10 +11,8 @@
   "dependencies": {
     "@fontsource-variable/hanken-grotesk": "^6.0.2",
     "@fontsource/averia-serif-libre": "^6.0.0",
-    "@fontsource/spline-sans-mono": "^6.0.2",
     "convex": "^1.52.0",
-    "maplibre-gl": "^6.23.1",
-    "obscenity": "^0.4.6"
+    "maplibre-gl": "^6.23.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

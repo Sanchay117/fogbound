@@ -1,10 +1,13 @@
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as GlMap } from "maplibre-gl";
-import { centre } from "../shared/grid.ts";
+import { PER_BLOCK, SIDE, centre, getBit, setBit, squareCentre } from "../shared/grid.ts";
 
-const W = 1440; // mask size: four dots per degree
+const W = 1440; // the view from space: four dots per degree
 const H = 720;
-const MAX_NEW = 12;
-const GROW_MS = 2600;
+const L = 768; // the view from close up: a window that follows the visitor
+const MAX_NEW = 6;
+const ROLL_MS = 3600;
+const FADE_MS = 700;
+const EARTH_KM = 6371;
 
 // Smooth 3D noise, worked out once and looked up after that. Much cheaper than computing it per pixel.
 const CUBE = 64;
@@ -70,6 +73,10 @@ uniform vec3 u_eye;
 uniform vec4 u_new[${MAX_NEW}];
 uniform float u_shell;
 uniform float u_horizon;
+uniform sampler2D u_local;
+uniform vec4 u_win; // middle lon, middle lat, 1/width, 1/height, in radians
+uniform float u_near;
+uniform float u_lamp;
 out vec4 o;
 const float PI = 3.14159265359;
 ${NOISE}
@@ -112,13 +119,21 @@ void main(){
   vec3 l=normalize(up*.8-r*.6);
   float b=fog(normalize(p+l*.075*exp2(-z)),z);
   float clear=texture(u_mask,vec2(lon/(2.*PI)+.5,.5-lat/PI)).r;
+  if(u_near>0.){
+    float dl=mod(lon-u_win.x+PI,2.*PI)-PI;
+    vec2 q=vec2(dl*u_win.z+.5,.5-(lat-u_win.y)*u_win.w);
+    vec2 in2=step(vec2(0.),q)*step(q,vec2(1.));
+    clear=mix(clear,texture(u_local,q).r*in2.x*in2.y,u_near);
+    // The visitor's own lantern. Distances are worked out from the chord: acos is too coarse this close.
+    if(u_lamp>0.) clear=max(clear,(1.-smoothstep(u_lamp*.62,u_lamp*1.12,2.*asin(min(1.,length(p-e)*.5))))*u_near);
+  }
   for(int i=0;i<${MAX_NEW};i++){
     if(u_new[i].w<=0.) continue;
-    float d=acos(clamp(dot(p,u_new[i].xyz),-1.,1.));
-    clear=max(clear,1.-smoothstep(u_new[i].w*.45,u_new[i].w,d));
+    float d=2.*asin(min(1.,length(p-u_new[i].xyz)*.5));
+    clear=max(clear,1.-smoothstep(u_new[i].w*.72,u_new[i].w,d));
   }
   float thick=1.-clear;
-  float d=smoothstep(.14,.80,thick+a*.9*(1.-abs(2.*thick-1.)));
+  float d=smoothstep(.14,.80,thick+a*mix(1.5,.9,u_globe)*(1.-abs(2.*thick-1.)));
   float lit=clamp(.60+(a-b)*1.9+a*.75,0.,1.);
   vec3 col=mix(vec3(.640,.715,.745),vec3(.955,.968,.962),lit);
   float facing=dot(p,e);
@@ -138,76 +153,149 @@ ${define}
 in vec2 a_m;
 in float a_pole;
 uniform float u_shell;
+uniform vec4 u_rect; // the part of the map this mesh covers
+uniform float u_poles;
 out vec2 v_m;
 out vec3 v_s;
 void main(){
-  v_m=a_m;
-  float lon=a_m.x*6.28318530718-3.14159265359;
-  float lat=2.*atan(exp(3.14159265359-6.28318530718*a_m.y))-1.57079632679;
-  v_s=a_pole<-1.?vec3(0,1,0):a_pole>1.?vec3(0,-1,0):vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon));
+  vec2 m=u_rect.xy+a_m*u_rect.zw;
+  float pole=a_pole*u_poles;
+  v_m=m;
+  float lon=m.x*6.28318530718-3.14159265359;
+  float lat=2.*atan(exp(3.14159265359-6.28318530718*m.y))-1.57079632679;
+  v_s=pole<-1.?vec3(0,1,0):pole>1.?vec3(0,-1,0):vec3(cos(lat)*sin(lon),sin(lat),cos(lat)*cos(lon));
 #ifdef GLOBE
-  if(u_shell>.5){ gl_Position=interpolateProjection(vec2(a_m.x,a_m.y), v_s-globeTileOrigin(), 420000.0); return; }
+  if(u_shell>.5){ gl_Position=interpolateProjection(vec2(m.x,m.y), v_s-globeTileOrigin(), 420000.0); return; }
 #endif
-  gl_Position=projectTile(a_m, vec2(0.0, a_pole));
+  gl_Position=projectTile(m, vec2(0.0, pole));
 }`;
 
 type Prog = { p: WebGLProgram; u: (n: string) => WebGLUniformLocation | null };
-type Growing = { cell: number; xyz: [number, number, number]; start: number };
+type Rolling = { xyz: [number, number, number]; radius: number; start: number };
+type Fading = { block: number; i: number; start: number; last: number };
+const onSphere = (lat: number, lon: number): [number, number, number] => {
+  const a = (lat * Math.PI) / 180;
+  const o = (lon * Math.PI) / 180;
+  return [Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)];
+};
+const black = (w: number, h: number) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, w, h);
+  return { canvas, ctx };
+};
 
 export class FogLayer implements CustomLayerInterface {
   id = "fog";
   type = "custom" as const;
   renderingMode = "2d" as const;
+  /** How far the visitor's own light reaches, in km. 0 puts it out. */
+  lamp = 0;
   private map!: GlMap;
   private progs = new Map<string, Prog>();
   private vao!: WebGLVertexArrayObject;
   private count = 0;
   private tex!: WebGLTexture;
+  private localTex!: WebGLTexture;
   private noise!: WebGLTexture;
-  private canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  private ctx = this.canvas.getContext("2d")!;
+  private wide = black(W, H);
+  private local = black(L, L);
+  private dot = document.createElement("canvas");
   private dirty = true;
-  private growing: Growing[] = [];
+  private localDirty = true;
+  private known = new Map<number, Uint8Array>();
+  private levels = new Map<number, number>();
+  private win = { lat: 0, lon: 0, span: 0, cos: 1 };
+  private rolling: Rolling[] = [];
+  private fading: Fading[] = [];
   private buffers: WebGLBuffer[] = [];
 
   constructor() {
-    this.ctx.fillStyle = "#000";
-    this.ctx.fillRect(0, 0, W, H);
+    this.dot.width = this.dot.height = 64;
+    const ctx = this.dot.getContext("2d")!;
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "#fff");
+    g.addColorStop(0.34, "#fff");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
   }
 
-  /** Marks squares as clear. New ones open up slowly, the rest are simply already open. */
-  open(cells: number[], slowly: boolean) {
-    for (const cell of cells) {
-      if (slowly && this.growing.length < MAX_NEW) {
-        const { lat, lon } = centre(cell);
-        const a = (lat * Math.PI) / 180;
-        const o = (lon * Math.PI) / 180;
-        this.growing.push({ cell, start: performance.now(), xyz: [Math.cos(a) * Math.sin(o), Math.sin(a), Math.cos(a) * Math.cos(o)] });
-      } else this.bake(cell);
+  /** How clear whole blocks are, 0 to 255, for the view from space. */
+  setLevels(list: [block: number, level: number][]) {
+    for (const [block, level] of list) {
+      if ((this.levels.get(block) ?? 0) >= level) continue;
+      this.levels.set(block, level);
+      const { lat, lon } = centre(block);
+      // Even one small clearing should show from up here.
+      const share = level / 255;
+      const ry = (0.72 + 0.75 * share) * (H / 180);
+      const rx = ry / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+      const y = ((90 - lat) / 180) * H;
+      const x0 = ((lon + 180) / 360) * W;
+      this.wide.ctx.globalAlpha = Math.min(1, 0.5 + share * 1.2);
+      for (const x of [x0, x0 - W, x0 + W]) if (x + rx > 0 && x - rx < W) this.wide.ctx.drawImage(this.dot, x - rx, y - ry, rx * 2, ry * 2);
+      this.dirty = true;
     }
-    this.map?.triggerRepaint();
   }
 
-  private bake(cell: number) {
-    const { lat, lon } = centre(cell);
-    const y = ((90 - lat) / 180) * H;
-    const ry = 1.45 * (H / 180);
-    const rx = ry / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
-    const x0 = ((lon + 180) / 360) * W;
-    for (const x of [x0, x0 - W, x0 + W]) {
-      if (x + rx < 0 || x - rx > W) continue;
-      this.ctx.save();
-      this.ctx.translate(x, y);
-      this.ctx.scale(rx, ry);
-      const g = this.ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-      g.addColorStop(0, "#fff");
-      g.addColorStop(0.45, "#fff");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      this.ctx.fillStyle = g;
-      this.ctx.fillRect(-1, -1, 2, 2);
-      this.ctx.restore();
+  isOpen(block: number, i: number) {
+    const b = this.known.get(block);
+    return !!b && getBit(b, i);
+  }
+  /** Opens small squares. New ones fade in, unless the page is only catching up. */
+  open(block: number, list: Iterable<number>, slowly: boolean) {
+    let bits = this.known.get(block);
+    if (!bits) this.known.set(block, (bits = new Uint8Array(PER_BLOCK / 8)));
+    const now = performance.now();
+    for (const i of list) {
+      if (getBit(bits, i)) continue;
+      setBit(bits, i);
+      if (slowly && this.fading.length < 600) this.fading.push({ block, i, start: now, last: now });
+      else this.stamp(block, i, 1);
     }
-    this.dirty = true;
+  }
+  /** The fog rolling back from one point, for a find. */
+  roll(lat: number, lon: number, km: number) {
+    this.rolling = [...this.rolling.slice(-(MAX_NEW - 1)), { xyz: onSphere(lat, lon), radius: km / EARTH_KM, start: performance.now() }];
+  }
+
+  private stamp(block: number, i: number, alpha: number) {
+    const { lat, lon, span, cos } = this.win;
+    if (!span) return;
+    const c = squareCentre(block, i);
+    const dl = ((((c.lon - lon + 180) % 360) + 360) % 360) - 180;
+    const x = ((dl * cos) / span + 0.5) * L;
+    const y = (0.5 - (c.lat - lat) / span) * L;
+    const r = ((1.8 / SIDE) * L) / span;
+    if (x < -r || y < -r || x > L + r || y > L + r) return;
+    this.local.ctx.globalAlpha = alpha;
+    this.local.ctx.drawImage(this.dot, x - r, y - r, r * 2, r * 2);
+    this.localDirty = true;
+  }
+  private follow() {
+    const zoom = this.map.getZoom();
+    if (zoom < 5.5) return;
+    const c = this.map.getCenter();
+    const cos = Math.cos((c.lat * Math.PI) / 180);
+    const tall = (Math.hypot(innerWidth, innerHeight) * 360 * cos) / (512 * 2 ** zoom);
+    const span = Math.min(28, Math.max(1.5, 2 ** Math.ceil(Math.log2(tall * 1.5))));
+    const w = this.win;
+    const dl = ((((c.lng - w.lon + 180) % 360) + 360) % 360) - 180;
+    if (span === w.span && Math.abs(c.lat - w.lat) < span * 0.14 && Math.abs(dl * w.cos) < span * 0.14) return;
+    this.win = { lat: c.lat, lon: c.lng, span, cos: Math.max(0.05, cos) };
+    const { ctx } = this.local;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, L, L);
+    this.localDirty = true;
+    for (const [block, bits] of this.known) {
+      const b = centre(block);
+      const bl = ((((b.lon - c.lng + 180) % 360) + 360) % 360) - 180;
+      if (Math.abs(b.lat - c.lat) > span / 2 + 1 || Math.abs(bl * this.win.cos) > span / 2 + 2) continue;
+      for (let i = 0; i < PER_BLOCK; i++) if (getBit(bits, i)) this.stamp(block, i, 1);
+    }
   }
 
   onAdd(map: GlMap, gl: WebGL2RenderingContext) {
@@ -240,13 +328,18 @@ export class FogLayer implements CustomLayerInterface {
     gl.bindVertexArray(null);
     this.buffers = [vb, ib];
     this.noise = noiseTexture(gl);
-    this.tex = gl.createTexture()!;
-    gl.bindTexture(gl.TEXTURE_2D, this.tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    this.dirty = true;
+    const mask = (wrap: number) => {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      return t;
+    };
+    this.tex = mask(gl.REPEAT);
+    this.localTex = mask(gl.CLAMP_TO_EDGE);
+    this.dirty = this.localDirty = true;
   }
 
   onRemove(_: GlMap, gl: WebGL2RenderingContext) {
@@ -254,6 +347,7 @@ export class FogLayer implements CustomLayerInterface {
     for (const b of this.buffers) gl.deleteBuffer(b);
     gl.deleteVertexArray(this.vao);
     gl.deleteTexture(this.tex);
+    gl.deleteTexture(this.localTex);
     gl.deleteTexture(this.noise);
   }
 
@@ -290,22 +384,45 @@ export class FogLayer implements CustomLayerInterface {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
 
-    const grown = new Float32Array(MAX_NEW * 4);
-    this.growing = this.growing.filter((g, i) => {
-      const t = Math.min(1, (now - g.start) / GROW_MS);
-      const ease = 1 - (1 - t) ** 3;
-      grown.set([...g.xyz, ease * 1.45 * (Math.PI / 180)], i * 4);
-      if (t < 1) return true;
-      this.bake(g.cell);
-      return false;
+    this.follow();
+    this.fading = this.fading.filter((f) => {
+      const done = now - f.start >= FADE_MS;
+      // Laid on a little each frame, which adds up to fully clear.
+      this.stamp(f.block, f.i, done ? 1 : Math.min(1, ((now - f.last) / FADE_MS) * 1.6));
+      f.last = now;
+      return !done;
     });
-    if (this.dirty) {
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.canvas);
-      this.dirty = false;
-    }
+    const grown = new Float32Array(MAX_NEW * 4);
+    this.rolling = this.rolling.filter((g) => now - g.start < ROLL_MS + 1500);
+    this.rolling.forEach((g, i) => {
+      const t = Math.min(1, (now - g.start) / ROLL_MS);
+      grown.set([...g.xyz, (1 - (1 - t) ** 3) * g.radius], i * 4);
+    });
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    if (this.dirty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.wide.canvas);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.localTex);
+    if (this.localDirty) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.local.canvas);
+    gl.activeTexture(gl.TEXTURE0);
+    this.dirty = this.localDirty = false;
+    const zoom = this.map.getZoom();
+    const close = zoom > 5.5;
+    gl.uniform1i(u("u_local"), 2);
+    const rad = Math.PI / 180;
+    gl.uniform4f(u("u_win"), this.win.lon * rad, this.win.lat * rad, this.win.cos / (this.win.span * rad || 1), 1 / (this.win.span * rad || 1));
+    gl.uniform1f(u("u_near"), this.win.span ? Math.max(0, Math.min(1, (zoom - 5.6) / 1.2)) : 0);
+    gl.uniform1f(u("u_lamp"), this.lamp / EARTH_KM);
+    // From space the mesh wraps the planet. Close up it covers only what is on screen, so it stays exact.
+    if (close) {
+      const c = this.map.getCenter();
+      const wide = Math.min(1, (Math.hypot(innerWidth, innerHeight) * 1.7) / (512 * 2 ** zoom));
+      const y = 0.5 - Math.log(Math.tan(Math.PI / 4 + (c.lat * rad) / 2)) / (2 * Math.PI);
+      const top = Math.max(0, y - wide / 2);
+      gl.uniform4f(u("u_rect"), c.lng / 360 + 0.5 - wide / 2, top, wide, Math.min(1, y + wide / 2) - top);
+    } else gl.uniform4f(u("u_rect"), 0, 0, 1, 1);
+    gl.uniform1f(u("u_poles"), close ? 0 : 1);
     gl.uniformMatrix4fv(u("u_projection_matrix"), false, d.mainMatrix as Float32List);
     gl.uniformMatrix4fv(u("u_projection_fallback_matrix"), false, d.fallbackMatrix as Float32List);
     gl.uniform4f(u("u_projection_tile_mercator_coords"), ...d.tileMercatorCoords);

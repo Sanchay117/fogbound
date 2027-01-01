@@ -1,42 +1,67 @@
 import "@fontsource/averia-serif-libre/400.css";
-import "@fontsource/averia-serif-libre/400-italic.css";
 import "@fontsource-variable/hanken-grotesk";
-import "@fontsource/spline-sans-mono/400.css";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { Map as GlMap, Marker, setWorkerUrl, type PaddingOptions } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
-import { ConvexError } from "convex/values";
-import { LAND_SQUARES } from "../shared/land.ts";
-import { cellAt, km } from "../shared/grid.ts";
+import { PER_BLOCK, bearing, cellAt, km, squareAt, squaresNear, tilesNear } from "../shared/grid.ts";
+import { Card, type Result } from "./card.ts";
 import { FogLayer, Veil } from "./fog-layer.ts";
-import { Net, type Lantern, type Named, type Square } from "./net.ts";
-import { Spots, type Spot } from "./spots.ts";
+import { Glints } from "./glints.ts";
+import { Net, type Find, type Lantern, type Logged } from "./net.ts";
+import { Places, type Place } from "./places.ts";
+import { Where, conditions } from "./where.ts";
 
 setWorkerUrl(workerUrl);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const CLEAR_FROM_ZOOM = 7;
+const LAMP_KM = 7.5; // how far your own light reaches
+const LIFT_KM = 7; // and how much of that stays clear for everyone
+const LIFT_FROM = 8.8; // no clearing the planet from high up
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const lonOf = (lng: number) => ((((lng + 180) % 360) + 360) % 360) - 180;
 
-const net = new Net();
-const spots = new Spots();
-const fog = new FogLayer();
-const veil = new Veil($<HTMLCanvasElement>("veil"));
-let view: "space" | "falling" | "ground" = "space";
+type View = "space" | "falling" | "ground" | "chart";
+let view: View = "space";
 let drifting = false;
+let steering = false; // the visitor picked the direction
 let heading = 0;
 let drops = 0;
+let flying: Place | null = null;
+let pin: { lat: number; lon: number } | null = null;
+
+const fog = new FogLayer();
+const veil = new Veil($<HTMLCanvasElement>("veil"));
+const places = new Places();
+const where = new Where();
+const loaded = places.load();
+const net = new Net({
+  levels: (list) => fog.setLevels(list),
+  totals: tally,
+  block: (block, open, slowly) => fog.open(block, open, slowly),
+  finds: () => paintFinds(),
+});
+
+// ---------- the map ----------
 
 const phone = () => innerWidth < 720;
 const spacePad = (): PaddingOptions =>
-  phone() ? { top: 0, bottom: innerHeight * 0.45, left: 0, right: 0 } : { top: 0, bottom: 0, left: innerWidth * 0.36, right: 0 };
-// On a phone the panel covers the bottom, so the place you land on sits above it.
-const groundPad = (): PaddingOptions => ({ top: 0, bottom: phone() ? 230 : 0, left: 0, right: 0 });
-const spaceZoom = () => {
-  const room = phone() ? Math.min(innerWidth * 0.98, innerHeight * 0.52) : Math.min(innerWidth * 0.62, innerHeight);
-  return Math.log2((room * 0.94 * Math.PI) / 512);
+  phone() ? { top: 0, bottom: innerHeight * 0.47, left: 0, right: 0 } : { top: 0, bottom: 0, left: innerWidth * 0.36, right: 0 };
+const groundPad = (): PaddingOptions => ({ top: 0, bottom: phone() ? 210 : 0, left: 0, right: 0 });
+const cardPad = (): PaddingOptions => (phone() ? { top: 0, bottom: innerHeight * 0.66, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 440 });
+/** The planet fills the same space whichever latitude faces us: this projection draws it bigger away from the equator. */
+const spaceZoom = (lat = 12) => {
+  const room = phone() ? Math.min(innerWidth * 0.98, innerHeight * 0.5) : Math.min(innerWidth * 0.62, innerHeight);
+  return Math.log2((room * 0.96 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512);
 };
+/** The zoom at which a circle of `radius` km fills `share` of the free part of the screen. */
+const fit = (lat: number, radius: number, pad: PaddingOptions, share: number) => {
+  const room = Math.min(innerWidth - (pad.left ?? 0) - (pad.right ?? 0), innerHeight - (pad.top ?? 0) - (pad.bottom ?? 0));
+  return Math.min(13, Math.max(8.9, Math.log2((40075 * Math.cos((lat * Math.PI) / 180) * room * share) / (512 * radius * 2))));
+};
+const groundZoom = (lat: number) => fit(lat, LAMP_KM, groundPad(), 0.66);
 
+const none = { type: "FeatureCollection" as const, features: [] };
 const map = new GlMap({
   container: "map",
   attributionControl: false,
@@ -52,80 +77,111 @@ const map = new GlMap({
     version: 8,
     projection: { type: "globe" },
     sources: {
-      earth: {
-        type: "raster",
-        tileSize: 256,
-        maxzoom: 14,
-        tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"],
-      },
-      names: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      earth: { type: "raster", tileSize: 256, maxzoom: 14, tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"] },
+      borders: { type: "geojson", data: none },
+      labels: { type: "geojson", data: none },
+      finds: { type: "geojson", data: none },
     },
-    layers: [
-      { id: "earth", type: "raster", source: "earth", paint: { "raster-saturation": -0.12, "raster-contrast": -0.06, "raster-fade-duration": 250 } },
-    ],
+    layers: [{ id: "earth", type: "raster", source: "earth", paint: { "raster-saturation": -0.2, "raster-contrast": -0.04, "raster-brightness-max": 0.97, "raster-fade-duration": 250 } }],
   },
 });
 map.touchZoomRotate.disableRotation();
 map.setPadding(spacePad());
-if (import.meta.env.DEV) Object.assign(window, { map, net, spots, fog });
+if (import.meta.env.DEV) Object.assign(window, { map, net, places, where, fog, look: () => ({ view, drifting, flying, drops }) });
+const setData = (id: string, features: unknown[]) => (map.getSource(id) as unknown as { setData(d: unknown): void }).setData({ type: "FeatureCollection", features });
 
 const ready = new Promise<void>((r) => map.once("style.load", () => r()));
+const halo = { "text-halo-color": "rgba(240,244,243,.92)", "text-halo-width": 1.6 };
 void ready.then(() => {
   map.addLayer(fog);
+  // Borders and names only show on the way out, when the question is "where am I?".
+  map.addLayer({ id: "borders", type: "line", source: "borders", paint: { "line-color": "#16282d", "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 8, 1.6], "line-opacity": ["interpolate", ["linear"], ["zoom"], 2.5, 0, 3.3, 0.6, 7.5, 0.6, 9, 0] } });
   map.addLayer({
-    id: "names",
-    type: "symbol",
-    source: "names",
+    id: "labels", type: "symbol", source: "labels", minzoom: 2.9, maxzoom: 9,
     layout: {
-      "text-field": ["get", "name"],
-      "text-font": ["Averia Serif Libre"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 1, 12, 9, 20],
-      "text-max-width": 8,
-      "text-anchor": "bottom",
-      "text-offset": [0, -0.7],
-      "symbol-sort-key": ["-", ["get", "at"]],
+      "text-field": ["get", "name"], "text-font": ["case", ["get", "land"], ["literal", ["Averia Serif Libre"]], ["literal", ["Hanken Grotesk Variable"]]],
+      "text-size": ["case", ["get", "land"], 19, 13], "text-max-width": 7, "text-padding": 6, "symbol-sort-key": ["get", "rank"],
     },
-    paint: { "text-color": "#16282d", "text-halo-color": "rgba(240,244,243,.9)", "text-halo-width": 1.6 },
+    paint: { "text-color": "#16282d", ...halo },
   });
+  map.addLayer({
+    id: "finds", type: "circle", source: "finds",
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "wonder"], 2.6, 1.8], 9, 5.5], "circle-color": "#ffb43c", "circle-blur": 0.25,
+      "circle-stroke-color": "rgba(255,243,214,.9)", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 1, 0.6, 9, 2],
+    },
+  });
+  map.addLayer({
+    id: "find-names", type: "symbol", source: "finds", minzoom: 4.5,
+    layout: { "text-field": ["get", "name"], "text-font": ["Averia Serif Libre"], "text-size": ["interpolate", ["linear"], ["zoom"], 5, 13, 11, 19], "text-max-width": 8, "text-anchor": "bottom", "text-offset": [0, -0.6], "symbol-sort-key": ["-", ["get", "at"]] },
+    paint: { "text-color": "#16282d", ...halo },
+  });
+});
+
+const mapped = where.load().then(async () => {
+  await ready;
+  setData("borders", where.countries.flatMap((c) => c.rings.map((r) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r } }))));
+  setData("labels", [
+    ...where.countries.map((c) => ({ type: "Feature", properties: { name: c.name, land: true, rank: c.rank }, geometry: { type: "Point", coordinates: c.at } })),
+    ...where.cities.slice(0, 900).map((c, i) => ({ type: "Feature", properties: { name: c.name, land: false, rank: 4 + i / 90 }, geometry: { type: "Point", coordinates: [c.lon, c.lat] } })),
+  ]);
 });
 
 // ---------- what everyone shares ----------
 
 function tally() {
-  $("tally").textContent = net.land
-    ? `${net.land.toLocaleString("en")} of ${LAND_SQUARES.toLocaleString("en")} squares of land cleared so far.`
-    : `All ${LAND_SQUARES.toLocaleString("en")} squares of land are still hidden.`;
+  const n = net.finds;
+  $("tally").textContent = places.total
+    ? `${n ? `${n.toLocaleString("en")} of ${places.total.toLocaleString("en")} places found so far.` : `${places.total.toLocaleString("en")} places, and nobody has found one yet.`} You can also tap the globe to choose where to land.`
+    : "";
 }
-const lampsLater = () => showLamps(lanterns);
-void net.start((cells, slowly) => {
-  fog.open(cells, slowly && !calm);
-  tally();
-}, tally).then(lampsLater).catch(() => ($("tally").textContent = "Can't reach the others right now. Trying again…"));
+void loaded.then(tally);
+void net.start().then(() => showLamps(lanterns)).catch(() => ($("tally").textContent = "Can't reach the others right now. Trying again…"));
 
-net.onNames((list: Named[]) => {
-  const features = list.map((n) => {
-    return { type: "Feature" as const, geometry: { type: "Point" as const, coordinates: [n.lon, n.lat] }, properties: { name: n.name, at: n.at } };
-  });
-  void ready.then(() => (map.getSource("names") as unknown as { setData(d: unknown): void }).setData({ type: "FeatureCollection", features }));
+let latest: Find[] = [];
+const mine = new Map<number, Logged>();
+const found = new Set<number>(); // by anybody, as far as we know
+function paintFinds() {
+  const all = new Map([...latest, ...net.nearbyFinds(), ...mine.values()].map((f) => [f.q, f]));
+  for (const q of all.keys()) found.add(q);
+  const features = [...all.values()].map((f) => ({ type: "Feature", geometry: { type: "Point", coordinates: [f.lon, f.lat] }, properties: { q: f.q, name: f.name, at: f.at / 1e6, wonder: f.wonder } }));
+  void ready.then(() => setData("finds", features));
+}
+const entry = (f: Find, by: string, go: () => void) => {
+  const b = document.createElement("button");
+  b.append(Object.assign(document.createElement("span"), { className: "title", textContent: f.name }), by);
+  b.onclick = go;
+  const li = document.createElement("li");
+  li.append(b);
+  return li;
+};
+let heardFrom = Infinity;
+net.onLatest((list) => {
+  const news = list.filter((f) => f.at > heardFrom && f.explorer !== net.me?.id);
+  heardFrom = Math.max(heardFrom === Infinity ? 0 : heardFrom, ...list.map((f) => f.at));
+  latest = list;
+  paintFinds();
   $("latest").hidden = !list.length;
-  $("latest-list").replaceChildren(
-    ...list.slice(0, 2).map((n) => {
-      const b = document.createElement("button");
-      const name = document.createElement("span");
-      name.className = "title";
-      name.textContent = n.name;
-      const by = document.createElement("span");
-      by.textContent = n.near ? `near ${n.near}, by ${n.nick}` : `by ${n.nick}`;
-      b.append(name, by);
-      b.onclick = () => {
-        void drop({ cell: n.cell, lat: n.lat, lon: n.lon, zoom: 9.6, name: "", kind: "", star: false });
-      };
-      const li = document.createElement("li");
-      li.append(b);
-      return li;
-    }),
-  );
+  $("latest-list").replaceChildren(...list.slice(0, 3).map((f) => entry(f, `${f.kind}, by ${f.explorer === net.me?.id ? "you" : f.nick}`, () => void land(f.lat, f.lon))));
+  if (news.length) tell(`${news[0].nick} just discovered ${news[0].name}`);
 });
+net.onLogbook((list) => {
+  for (const f of list) mine.set(f.q, f);
+  paintFinds();
+  $("finds").hidden = !list.length;
+  $("finds").textContent = list.length === 1 ? "1 find" : `${list.length} finds`;
+  $("log-list").replaceChildren(...list.map((f) => entry(f, `${f.kind}, ${f.first ? "discovered by you" : `discovered by ${f.nick}`}`, () => {
+    $<HTMLDialogElement>("log").close();
+    void land(f.lat, f.lon);
+  })));
+});
+let hush = 0;
+function tell(text: string) {
+  $("news").textContent = text;
+  $("news").classList.add("on");
+  clearTimeout(hush);
+  hush = window.setTimeout(() => $("news").classList.remove("on"), 6000);
+}
 
 const lamps = new Map<string, Marker>();
 let lanterns: Lantern[] = [];
@@ -146,12 +202,12 @@ function showLamps(list: Lantern[]) {
     else {
       const el = document.createElement("button");
       el.className = "lamp";
-      el.title = `${l.nick} is here`;
-      el.setAttribute("aria-label", `${l.nick} is here. Go to them.`);
+      el.title = `${l.nick} is exploring here`;
+      el.setAttribute("aria-label", `${l.nick} is exploring here. Go to them.`);
       el.onclick = (e) => {
         e.stopPropagation();
         const at = lamps.get(l.id)!.getLngLat();
-        void drop({ cell: cellAt(at.lat, at.lng), lat: at.lat, lon: at.lng, zoom: 9.5, name: "", kind: "", star: false });
+        void land(at.lat, at.lng);
       };
       lamps.set(l.id, new Marker({ element: el, opacityWhenCovered: "0" }).setLngLat([l.lon, l.lat]).addTo(map));
     }
@@ -160,57 +216,146 @@ function showLamps(list: Lantern[]) {
 
 // ---------- falling, drifting, going back up ----------
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const show = (v: typeof view) => (document.body.dataset.view = view = v);
+const show = (v: View) => (document.body.dataset.view = view = v);
 const setDrift = (on: boolean) => {
   drifting = on && !calm;
-  $("drift").textContent = drifting ? "Stop drifting" : "Drift";
+  $("drift").textContent = drifting ? "Stop" : "Drift";
   $("drift").setAttribute("aria-pressed", String(drifting));
 };
+const card = new Card($("card"), () => void leaveCard());
 
-async function drop(to: Spot) {
+/** Falls through the fog and lands at a point. */
+async function land(lat: number, lon: number) {
   if (view === "falling") return;
   await ready;
+  if ((view as View) === "falling") return;
   setDrift(false);
-  show("falling");
+  steering = false;
+  flying = null;
+  card.hide();
   drops++;
-  heading = Math.random() * Math.PI * 2;
+  void places.around(lat, lon);
+  net.watchTiles(tilesNear(lat, lon, 4));
+  const zoom = groundZoom(lat);
   const far = map.getZoom() > 4;
-  if (calm) {
-    map.jumpTo({ center: [to.lon, to.lat], zoom: to.zoom, padding: groundPad() });
-  } else {
+  show("falling");
+  trail = null;
+  if (calm) map.jumpTo({ center: [lon, lat], zoom, padding: groundPad() });
+  else {
     if (far) {
       ramp(1, 700);
       await wait(700);
-      map.jumpTo({ center: [to.lon - 14, Math.max(-60, Math.min(70, to.lat - 5))], zoom: 3, padding: groundPad() });
+      map.jumpTo({ center: [lon - 14, Math.max(-60, Math.min(70, lat - 5))], zoom: 3, padding: groundPad() });
     }
-    map.easeTo({ center: [to.lon, to.lat], zoom: 4.6, padding: groundPad(), duration: far ? 1300 : 2300, easing: (t) => t * t * (3 - 2 * t) });
+    map.easeTo({ center: [lon, lat], zoom: 4.6, padding: groundPad(), duration: far ? 1200 : 2100, easing: (t) => t * t * (3 - 2 * t) });
     if (!far) {
-      await wait(1100);
-      ramp(1, 1100);
-      await wait(1200);
-    } else await wait(1200);
-    map.jumpTo({ center: [to.lon, to.lat], zoom: to.zoom - 1.5 });
-    void lift(true);
-    await Promise.race([new Promise((r) => map.once("idle", r)), wait(1100)]);
-    map.easeTo({ zoom: to.zoom, duration: 4200, easing: (t) => 1 - (1 - t) ** 3 });
-    ramp(0, 2300);
-    await wait(1500);
+      await wait(1000);
+      ramp(1, 1000);
+    }
+    await wait(1150);
+    map.jumpTo({ center: [lon, lat], zoom: zoom - 1.2 });
+    await Promise.race([new Promise((r) => map.once("idle", r)), wait(1000)]);
+    map.easeTo({ zoom, duration: 3200, easing: (t) => 1 - (1 - t) ** 3 });
+    ramp(0, 2000);
+    await wait(1300);
   }
   show("ground");
-  void lift(true);
+  pin = { lat, lon };
+  lift();
   look(true);
-  await wait(calm ? 0 : 2500);
-  if (view === "ground") setDrift(true);
+  await wait(calm ? 0 : 2600);
+  if (view === "ground" && !flying && !card.open) setDrift(true);
 }
-
+/** Starts a few kilometres short of something, so there is a glint to follow. */
+async function dropAnywhere() {
+  $<HTMLButtonElement>("drop").disabled = true;
+  await loaded;
+  const p = await places.pick((q) => found.has(q), drops);
+  $<HTMLButtonElement>("drop").disabled = false;
+  const way = ((phone() ? -25 + Math.random() * 50 : 20 + Math.random() * 60) * Math.PI) / 180;
+  const off = (phone() ? 9.5 : 10.5) + Math.random();
+  const lat = p.lat - (off * Math.cos(way)) / 111.2;
+  await land(Math.max(-84, Math.min(84, lat)), lonOf(p.lon - (off * Math.sin(way)) / (111.2 * Math.cos((lat * Math.PI) / 180))));
+}
+/** Travels over the ground to a glint, clearing a path on the way. */
+function follow(p: Place) {
+  if (card.open) return;
+  if (view !== "ground") return void land(p.lat, p.lon);
+  const c = map.getCenter();
+  const away = km(c.lat, c.lng, p.lat, p.lon);
+  setDrift(false);
+  steering = false;
+  flying = p;
+  const duration = calm ? 0 : Math.min(7500, Math.max(1300, 900 + away * 65));
+  map.easeTo({ center: [c.lng + (((p.lon - c.lng + 540) % 360) - 180), p.lat], zoom: groundZoom(p.lat), duration, easing: (t) => t * t * (3 - 2 * t), essential: true });
+}
 function up() {
   setDrift(false);
+  flying = null;
+  card.hide();
   show("space");
-  look();
   const c = map.getCenter();
-  map.flyTo({ center: [c.lng, Math.max(-50, Math.min(50, c.lat))], zoom: spaceZoom(), padding: spacePad(), duration: calm ? 0 : 3200, essential: true });
+  const lat = Math.max(-35, Math.min(35, c.lat));
+  map.flyTo({ center: [c.lng, lat], zoom: spaceZoom(lat), padding: spacePad(), duration: calm ? 0 : 3000, essential: true });
 }
+
+// ---------- where am I? ----------
+
+const pinEl = Object.assign(document.createElement("div"), { className: "pin", textContent: "You are here" });
+const pinMark = new Marker({ element: pinEl, anchor: "bottom", opacityWhenCovered: "0" });
+function toChart() {
+  const c = map.getCenter();
+  if (view === "ground") pin = { lat: c.lat, lon: lonOf(c.lng) };
+  setDrift(false);
+  flying = null;
+  card.hide();
+  show("chart");
+  map.flyTo({ center: [c.lng, c.lat], zoom: 4.3, padding: groundPad(), duration: calm ? 0 : 2200, essential: true });
+}
+function backDown() {
+  if (!pin) return;
+  show("ground");
+  map.flyTo({ center: [pin.lon, pin.lat], zoom: groundZoom(pin.lat), padding: groundPad(), duration: calm ? 0 : 2200, essential: true });
+  setTimeout(() => view === "ground" && !card.open && !flying && setDrift(true), calm ? 0 : 3200);
+}
+
+// ---------- reaching a place ----------
+
+let busy = false;
+let skipUntil = 0;
+async function reach(p: Place) {
+  busy = true;
+  flying = null;
+  setDrift(false);
+  const c = map.getCenter();
+  let r: Result;
+  try {
+    r = await net.discover(p.q, c.lat, lonOf(c.lng));
+  } catch {
+    skipUntil = Date.now() + 2500; // a moment later, try again
+    busy = false;
+    return;
+  }
+  const isMine = net.nearbyFinds().find((f) => f.q === p.q)?.explorer === net.me?.id || r.first;
+  found.add(p.q);
+  seen.add(p.q);
+  fog.roll(p.lat, p.lon, p.roll);
+  card.show(p, r, isMine);
+  const pad = cardPad();
+  map.easeTo({ center: [c.lng + (((p.lon - c.lng + 540) % 360) - 180), p.lat], zoom: fit(p.lat, p.roll, pad, 0.96), padding: pad, duration: calm ? 0 : 3000, easing: (t) => 1 - (1 - t) ** 3, essential: true });
+  busy = false;
+}
+const seen = new Set<number>(); // opened this visit, so the card doesn't pop up again on its own
+async function leaveCard() {
+  card.hide();
+  const c = map.getCenter();
+  pin = { lat: c.lat, lon: lonOf(c.lng) };
+  map.easeTo({ center: c, zoom: groundZoom(c.lat), padding: groundPad(), duration: calm ? 0 : 1400, essential: true });
+  await wait(calm ? 0 : 1600);
+  if (view === "ground" && !flying && !card.open) setDrift(true);
+}
+
+// ---------- every frame ----------
 
 let rampFrom = 0;
 let rampTo = 0;
@@ -222,8 +367,9 @@ function ramp(to: number, ms: number) {
   rampAt = performance.now();
   rampMs = ms;
 }
-
+const glints = new Glints($("glints"), map, follow);
 let last = performance.now();
+let avoid: { left: number; top: number; right: number; bottom: number }[] = [];
 function frame(now: number) {
   const dt = Math.min(0.25, (now - last) / 1000);
   last = now;
@@ -233,170 +379,201 @@ function frame(now: number) {
     if (t === 1) rampAt = 0;
   }
   veil.draw(now);
+  const lit = (view === "ground" || view === "falling") && map.getZoom() > 7.5 ? LAMP_KM : 0;
+  fog.lamp += (lit - fog.lamp) * Math.min(1, dt * 3);
   if (!calm && !map.isMoving()) {
     const c = map.getCenter();
     if (view === "space") map.setCenter([c.lng + dt * 2.4, c.lat]);
-    else if (view === "ground" && drifting) {
-      // About 26 pixels a second, whatever the zoom.
-      const deg = (26 * dt * 360) / (512 * 2 ** map.getZoom());
-      map.setCenter([c.lng + Math.cos(heading) * deg, Math.max(-80, Math.min(80, c.lat + Math.sin(heading) * deg * Math.cos((c.lat * Math.PI) / 180)))]);
+    else if (view === "ground" && drifting && !card.open) {
+      // About 34 pixels a second, whatever the zoom.
+      const deg = (34 * dt * 360) / (512 * 2 ** map.getZoom());
+      map.setCenter([c.lng + Math.sin(heading) * deg, Math.max(-80, Math.min(80, c.lat + Math.cos(heading) * deg * Math.cos((c.lat * Math.PI) / 180)))]);
     }
   }
+  const pad = groundPad().bottom ?? 0;
+  glints.place({ left: 34, top: 60, right: innerWidth - 34, bottom: innerHeight - pad - 46 }, avoid, view === "ground" && !card.open);
   map.triggerRepaint();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-// ---------- lifting fog and naming ----------
+// ---------- a few times a second ----------
 
+let trail: { lat: number; lon: number } | null = null;
 const asked = new Map<number, number>();
-async function lift(force = false) {
-  if (view === "space" || (map.getZoom() < CLEAR_FROM_ZOOM && !force)) return;
+/** Lifts the fog along the way travelled since last time. */
+function lift() {
+  if (view !== "ground" || map.getZoom() < LIFT_FROM) return void (trail = null);
   const c = map.getCenter();
-  const b = map.getBounds();
-  const reach = Math.min(300, km(c.lat, b.getWest(), c.lat, b.getEast()) * 0.45);
-  const here = cellAt(c.lat, c.lng);
+  const at = { lat: c.lat, lon: lonOf(c.lng) };
+  const from = trail && km(trail.lat, trail.lon, at.lat, at.lon) < 120 ? trail : at;
+  trail = at;
+  const steps = Math.ceil(km(from.lat, from.lon, at.lat, at.lon) / 3.5);
   const now = Date.now();
-  const want = new Set([here]);
-  for (let dy = -3; dy <= 3; dy++)
-    for (let dx = -3; dx <= 3; dx++) {
-      const lat = c.lat + dy * 0.9;
-      const lon = c.lng + (dx * 0.9) / Math.max(0.1, Math.cos((c.lat * Math.PI) / 180));
-      if (Math.abs(lat) < 89 && km(c.lat, c.lng, lat, lon) < reach) want.add(cellAt(lat, lon));
+  const want = new Map<number, number[]>();
+  let n = 0;
+  for (let s = steps; s >= 0 && n < 150; s--) {
+    const t = steps ? s / steps : 1;
+    const lat = from.lat + (at.lat - from.lat) * t;
+    const lon = lonOf(from.lon + ((((at.lon - from.lon + 540) % 360) + 360) % 360 - 180) * t);
+    for (const { block, i } of squaresNear(lat, lon, LIFT_KM)) {
+      const id = block * PER_BLOCK + i;
+      if (fog.isOpen(block, i) || now - (asked.get(id) ?? 0) < 5000) continue;
+      asked.set(id, now);
+      want.set(block, [...(want.get(block) ?? []), i]);
+      n++;
     }
-  const cells = [...want].filter((x) => !net.clear[x] && now - (asked.get(x) ?? 0) > 4000).slice(0, 12);
-  if (!cells.length) return;
-  cells.forEach((x) => asked.set(x, now));
-  const lon = ((((c.lng + 180) % 360) + 360) % 360) - 180;
-  await net.lift(c.lat, lon, cells, spots.in(here)?.name).catch(() => cells.forEach((x) => asked.delete(x)));
+  }
+  if (!n) return;
+  // Drawn straight away. The server's answer arrives a moment later and says the same.
+  for (const [block, list] of want) fog.open(block, list, true);
+  const ids = [...want].flatMap(([block, list]) => list.map((i) => block * PER_BLOCK + i));
+  void net.lift(at.lat, at.lon, ids).catch(() => {});
 }
 
-let cellNow = -1;
-let stopSquare: (() => void) | null = null;
-let square: Square | undefined;
-function look(force = false) {
-  if (view !== "ground") {
-    stopSquare?.();
-    stopSquare = null;
-    cellNow = -1;
-    return;
-  }
+/** Follows what is going on in the blocks on screen that anybody has been to. */
+function watch() {
+  const z = map.getZoom();
+  if (z < 5.2 || view === "falling") return;
   const c = map.getCenter();
-  const lon = ((((c.lng + 180) % 360) + 360) % 360) - 180;
-  $("coords").textContent = `${Math.abs(c.lat).toFixed(3)}° ${c.lat < 0 ? "S" : "N"}  ${Math.abs(lon).toFixed(3)}° ${lon < 0 ? "W" : "E"}`;
-  const cell = cellAt(c.lat, lon);
-  if (cell === cellNow && !force) return;
-  cellNow = cell;
-  const near = spots.nearest(c.lat, lon);
-  if (near) {
-    const { name, kind } = near.spot;
-    const what = `${name}, ${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}`;
-    $("near").textContent = near.away < 45 ? `Near ${what}` : `${Math.round(near.away / 10) * 10} km from ${what}`;
-  }
-  stopSquare?.();
-  square = undefined;
-  paint();
-  stopSquare = net.onSquare(cell, (q) => {
-    square = q;
-    if (cell === cellNow) paint();
-  }) as unknown as () => void;
+  const lon = lonOf(c.lng);
+  const reach = Math.min(7, ((Math.hypot(innerWidth, innerHeight) / 2) * 360 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** z));
+  const near: [number, number][] = [];
+  for (let y = -Math.ceil(reach); y <= Math.ceil(reach); y++)
+    for (let x = -Math.ceil(reach); x <= Math.ceil(reach); x++) {
+      const la = c.lat + y;
+      if (Math.abs(la) > 89) continue;
+      const b = cellAt(la, lonOf(lon + x / Math.max(0.1, Math.cos((la * Math.PI) / 180))));
+      if (net.levels.has(b)) near.push([b, Math.hypot(x, y)]);
+    }
+  near.sort((a, b) => b[1] - a[1]); // nearest last, so they are dropped last
+  net.watchBlocks([...near.slice(-120).map(([b]) => b), cellAt(c.lat, lon)]);
+  net.watchTiles(tilesNear(c.lat, lon, 4));
 }
 
-function paint() {
-  const box = $("found");
-  const typing = box.querySelector("form")?.contains(document.activeElement) && (box.dataset.cell === String(cellNow));
-  if (typing && square && !square.named) return;
-  box.dataset.cell = String(cellNow);
-  const line = (cls: string, text: string) => Object.assign(document.createElement("p"), { className: cls, textContent: text });
-  if (square === undefined) return box.replaceChildren(line("soft", "Looking around…"));
-  if (!square) return box.replaceChildren(line("soft", map.getZoom() < CLEAR_FROM_ZOOM ? "Go lower to lift the fog here." : "Lifting the fog…"));
-  const mine = square.explorer === net.me?.id;
-  if (square.name) {
-    const title = line("called", square.name);
-    const by = line("soft", mine ? "You named this place." : `Named by ${square.nick}, who got here first.`);
-    box.replaceChildren(title, by);
-    if (!mine) {
-      const r = Object.assign(document.createElement("button"), { className: "tiny", textContent: "Report this name" });
-      r.onclick = () => void net.report(square!.cell).then(() => (r.textContent = "Reported. Thank you."));
-      box.append(r);
-    }
-    return;
+let lookedAt = { lat: 99, lon: 999 };
+let asOf = 0;
+let weather: { lat: number; lon: number } | null = null;
+/** The words in the corner: where this is, what it is like there now, and who cleared it. */
+function look(force = false) {
+  if (view !== "ground" && view !== "chart") return;
+  const c = map.getCenter();
+  const at = view === "chart" && pin ? pin : { lat: c.lat, lon: lonOf(c.lng) };
+  if (view === "ground") {
+    const s = squareAt(at.lat, at.lon);
+    const by = net.discoverer(s.block, s.i);
+    const text = by ? `This square was discovered by ${by.id === net.me?.id ? "you" : by.nick}.` : "";
+    if ($("who").textContent !== text) $("who").textContent = text;
   }
-  if (!mine || square.named) return box.replaceChildren(line("soft", `${square.nick} got here first and left it unnamed.`));
-  const form = document.createElement("form");
-  const label = Object.assign(document.createElement("label"), { htmlFor: "name", textContent: "You got here first. What is this place called?" });
-  const input = Object.assign(document.createElement("input"), { id: "name", maxLength: 32, autocomplete: "off", placeholder: "Anything you like", required: true });
-  const go = Object.assign(document.createElement("button"), { className: "go", textContent: "Name it" });
-  const err = line("err", "");
-  err.setAttribute("role", "alert");
-  const row = document.createElement("div");
-  row.className = "row";
-  row.append(input, go);
-  form.append(label, row, err);
-  const cell = square.cell;
-  input.onfocus = () => setDrift(false);
-  form.onsubmit = async (e) => {
-    e.preventDefault();
-    go.disabled = true;
-    err.textContent = "";
-    try {
-      const at = map.getCenter();
-      await net.name(cell, input.value, at.lat, ((((at.lng + 180) % 360) + 360) % 360) - 180);
-      input.blur();
-    } catch (x) {
-      err.textContent = x instanceof ConvexError ? String(x.data) : "That didn't save. Try again.";
-      go.disabled = false;
-    }
-  };
-  box.replaceChildren(form);
+  const moved = km(at.lat, at.lon, lookedAt.lat, lookedAt.lon);
+  if (!force && (moved < 1.5 || Date.now() - asOf < 400)) return;
+  asOf = Date.now();
+  lookedAt = at;
+  if (where.cities.length) {
+    const d = where.describe(at.lat, at.lon);
+    $("title").textContent = d.title;
+    $("land").textContent = d.land ?? "Open sea";
+    $("where-text").textContent = view === "chart" ? "Back down" : (d.land ?? "At sea");
+    where.drawGlobe($<HTMLCanvasElement>("globe"), at.lat, at.lon);
+  }
+  if (!weather || km(at.lat, at.lon, weather.lat, weather.lon) > 45) {
+    weather = at;
+    const odd = where.oddities(at.lat, at.lon);
+    $("odd").textContent = odd[Math.floor(Math.random() * odd.length)] ?? "";
+    $("now").textContent = "";
+    conditions(at.lat, at.lon).then((t) => weather === at && ($("now").textContent = t ? `, ${t}` : "")).catch(() => {});
+  }
 }
+void mapped.then(() => look(true));
 
-setInterval(() => {
+function tick() {
+  if (view === "ground" && !map.isMoving() && map.getZoom() < 7.8) (show("chart"), look(true));
+  else if (view === "chart" && !map.isMoving()) {
+    if (map.getZoom() >= 8.8) {
+      show("ground");
+      const c = map.getCenter();
+      pin = { lat: c.lat, lon: lonOf(c.lng) };
+      map.easeTo({ padding: groundPad(), duration: 300 });
+      look(true);
+    } else if (map.getZoom() < 2.6) up();
+  } else if (view === "space" && !map.isMoving() && map.getZoom() > spaceZoom(map.getCenter().lat) + 1.4) {
+    const c = map.getCenter();
+    pin = { lat: c.lat, lon: lonOf(c.lng) };
+    show("chart");
+    look(true);
+  }
+  if (view === "chart" && pin) pinMark.setLngLat([pin.lon, pin.lat]).addTo(map);
+  else pinMark.remove();
+  const chart = view === "chart";
+  $("where-text").textContent = chart ? "Back down" : ($("land").textContent || "Where am I?");
+  lift();
+  watch();
   look();
-  void lift();
-}, 500);
+  if (view !== "ground") return;
+  const c = map.getCenter();
+  const lon = lonOf(c.lng);
+  void places.around(c.lat, lon);
+  const near = places.near(c.lat, lon, 420);
+  const fresh = near.filter(({ p }) => !found.has(p.q) && !mine.has(p.q));
+  glints.set(fresh, c.lat, lon);
+  if (drifting && !steering && fresh[0]) heading = (bearing(c.lat, lon, fresh[0].p.lat, fresh[0].p.lon) * Math.PI) / 180;
+  if (!card.open) avoid = [$("ground"), $("where"), $("finds")].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ left: r.left - 20, right: r.right + 20, top: r.top - 26, bottom: r.bottom + 26 }));
+  if (busy || card.open || Date.now() < skipUntil || map.getZoom() < LIFT_FROM) return;
+  // Close enough to see it? Places you have been to only open again if you fly to them.
+  const here = near.find(({ p, away }) => away < Math.max(2.4, Math.min(8, p.roll * 0.4)) && (flying ? p.q === flying.q : !seen.has(p.q) && !mine.has(p.q)));
+  if (here && !(flying && map.isMoving() && here.away > 1.2)) void reach(here.p);
+  else if (flying && !map.isMoving()) flying = null;
+}
+setInterval(tick, 250);
+
 let sent = "";
 setInterval(() => {
   if (view !== "ground" || document.hidden) return;
   const c = map.getCenter();
-  const lon = ((((c.lng + 180) % 360) + 360) % 360) - 180;
-  const at = `${c.lat.toFixed(2)},${lon.toFixed(2)}`;
+  const at = `${c.lat.toFixed(2)},${c.lng.toFixed(2)}`;
   if (at === sent) return;
   sent = at;
-  void net.move(c.lat, lon).catch(() => {});
+  void net.move(c.lat, lonOf(c.lng)).catch(() => {});
 }, 4000);
 
 // ---------- controls ----------
 
-const loaded = spots.load();
-const dropAnywhere = async () => {
-  await loaded;
-  await drop(spots.pick((c) => !!net.clear[c], drops));
-};
 $("drop").onclick = () => void dropAnywhere();
 $("again").onclick = () => void dropAnywhere();
 $("up").onclick = up;
 $("drift").onclick = () => setDrift(!drifting);
+$("where").onclick = () => (view === "chart" ? backDown() : toChart());
+$("finds").onclick = () => $<HTMLDialogElement>("log").showModal();
 for (const ev of ["dragstart", "zoomstart"] as const)
   map.on(ev, (e) => {
-    if ((e as { originalEvent?: Event }).originalEvent) setDrift(false);
+    if (!(e as { originalEvent?: Event }).originalEvent) return;
+    setDrift(false);
+    flying = null;
   });
-map.on("moveend", () => {
-  if (view === "space" && map.getZoom() > CLEAR_FROM_ZOOM) {
-    show("ground");
-    look(true);
-  } else if (view === "ground" && map.getZoom() < 3.2) up();
+map.on("click", (e) => {
+  if (view === "falling" || card.open) return;
+  const hit = map.getLayer("finds") && map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ["finds", "find-names"] })[0];
+  if (hit && view !== "space") {
+    const [lon, lat] = (hit.geometry as unknown as { coordinates: [number, number] }).coordinates;
+    void places.around(lat, lon).then(() => {
+      const p = places.byId(Number(hit.properties.q), lat, lon);
+      if (p) follow(p);
+    });
+  } else if (view !== "ground") void land(e.lngLat.lat, lonOf(e.lngLat.lng));
 });
 addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement).tagName === "INPUT") return;
-  const turn: Record<string, number> = { ArrowRight: 0, ArrowUp: Math.PI / 2, ArrowLeft: Math.PI, ArrowDown: -Math.PI / 2 };
-  if (view === "ground" && e.key in turn) {
+  if (e.key === "Escape" && card.open) return void leaveCard();
+  const turn: Record<string, number> = { ArrowUp: 0, ArrowRight: Math.PI / 2, ArrowDown: Math.PI, ArrowLeft: -Math.PI / 2 };
+  if (view === "ground" && !card.open && e.key in turn) {
     heading = turn[e.key];
+    steering = true;
+    flying = null;
     setDrift(true);
     e.preventDefault();
     e.stopPropagation();
   }
 }, true);
 addEventListener("resize", () => {
-  if (view === "space") map.jumpTo({ zoom: spaceZoom(), padding: spacePad() });
+  if (view === "space") map.jumpTo({ zoom: spaceZoom(map.getCenter().lat), padding: spacePad() });
+  else if (!card.open) map.setPadding(groundPad());
 });

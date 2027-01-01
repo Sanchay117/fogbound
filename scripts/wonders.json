@@ -1,0 +1,1210 @@
+[
+{
+"q": 70458,
+"name": "Darvaza gas crater",
+"kind": "burning crater",
+"lat": 40.2525,
+"lon": 58.4396,
+"wiki": "Darvaza gas crater",
+"fact": "This hole in the desert has been on fire for decades."
+},
+{
+"q": 744591,
+"name": "Richat Structure",
+"kind": "rock dome",
+"lat": 21.1147,
+"lon": -11.3943,
+"wiki": "Richat Structure",
+"fact": "From space it looks like an eye. It was first taken for a meteorite crater, but it is rock pushed up from below.",
+"roll": 30
+},
+{
+"q": 82859,
+"name": "Socotra",
+"kind": "island",
+"lat": 12.51,
+"lon": 53.92,
+"wiki": "Socotra",
+"fact": "About a third of the plants here grow nowhere else on Earth.",
+"roll": 40
+},
+{
+"q": 838080,
+"name": "Lake Natron",
+"kind": "salt lake",
+"lat": -2.4167,
+"lon": 36,
+"wiki": "Lake Natron",
+"fact": "Some 2.5 million lesser flamingos depend on this one salty lake. It is the only place in East Africa where they regularly breed.",
+"roll": 26
+},
+{
+"q": 492386,
+"name": "Centralia",
+"kind": "ghost town",
+"lat": 40.8033,
+"lon": -76.3417,
+"wiki": "Centralia, Pennsylvania",
+"fact": "A coal mine under this town caught fire in 1962. It is still burning."
+},
+{
+"q": 285468,
+"name": "Hashima Island",
+"kind": "abandoned island",
+"lat": 32.6278,
+"lon": 129.7383,
+"wiki": "Hashima Island",
+"fact": "Over 5,000 people once lived on this tiny rock to dig coal. In 1974 the mine closed and everyone left."
+},
+{
+"q": 170456,
+"name": "Pripyat",
+"kind": "abandoned city",
+"lat": 51.4061,
+"lon": 30.0572,
+"wiki": "Pripyat",
+"fact": "Almost 50,000 people lived here. They left the day after the Chernobyl disaster."
+},
+{
+"q": 819123,
+"name": "Kolmanskop",
+"kind": "ghost town",
+"lat": -26.7041,
+"lon": 15.2324,
+"wiki": "Kolmanskop",
+"fact": "A diamond town so rich it had an ice factory in the desert. Now the dunes are moving into the houses."
+},
+{
+"q": 832945,
+"name": "Bodie",
+"kind": "ghost town",
+"lat": 38.2122,
+"lon": -119.0122,
+"wiki": "Bodie, California",
+"fact": "A gold-rush ghost town, kept the way it was left. It is called \"arrested decay\"."
+},
+{
+"q": 1369879,
+"name": "Mir mine",
+"kind": "diamond mine",
+"lat": 62.5258,
+"lon": 113.9842,
+"wiki": "Mir mine",
+"fact": "One of the largest holes people have ever dug: 525 metres deep."
+},
+{
+"q": 19572,
+"name": "Kola Superdeep Borehole",
+"kind": "borehole",
+"lat": 69.3965,
+"lon": 30.61,
+"wiki": "Kola Superdeep Borehole",
+"fact": "People drilled 12,262 metres straight down here. The hole itself is only about 23 cm wide."
+},
+{
+"q": 220982,
+"name": "Tristan da Cunha",
+"kind": "remote island",
+"lat": -37.115,
+"lon": -12.285,
+"wiki": "Tristan da Cunha",
+"fact": "The most remote island in the world where people live. There is no airport: you come by boat.",
+"roll": 14
+},
+{
+"q": 23408,
+"name": "Bouvet Island",
+"kind": "uninhabited island",
+"lat": -54.42,
+"lon": 3.36,
+"wiki": "Bouvet Island",
+"fact": "One of the most remote islands on the planet, almost entirely under ice. Nobody lives here.",
+"roll": 12
+},
+{
+"q": 1260331,
+"name": "North Sentinel Island",
+"kind": "island",
+"lat": 11.5775,
+"lon": 92.2444,
+"wiki": "North Sentinel Island",
+"fact": "The people who live here refuse contact with the outside world. Going near it is against the law."
+},
+{
+"q": 181544,
+"name": "Ilha da Queimada Grande",
+"kind": "snake island",
+"lat": -24.4861,
+"lon": -46.675,
+"wiki": "Ilha da Queimada Grande",
+"fact": "Home to one of the world's most venomous snakes, and closed to visitors to protect both sides."
+},
+{
+"q": 178124,
+"name": "Surtsey",
+"kind": "new island",
+"lat": 63.303,
+"lon": -20.605,
+"wiki": "Surtsey",
+"fact": "This island did not exist before 1963. It rose out of the sea in an eruption.",
+"roll": 8
+},
+{
+"q": 615578,
+"name": "Aogashima",
+"kind": "volcano village",
+"lat": 32.457,
+"lon": 139.767,
+"wiki": "Aogashima",
+"fact": "A village inside the crater of a volcano, on an island in the open sea. A smaller volcano stands in the middle."
+},
+{
+"q": 152872,
+"name": "Ball's Pyramid",
+"kind": "sea stack",
+"lat": -31.7542,
+"lon": 159.2517,
+"wiki": "Ball's Pyramid",
+"fact": "The tallest volcanic stack in the sea. A giant insect thought to be extinct was found living on it."
+},
+{
+"q": 204403,
+"name": "Diomede Islands",
+"kind": "islands",
+"lat": 65.7833,
+"lon": -169.0167,
+"wiki": "Diomede Islands",
+"fact": "Two islands a few kilometres apart, with the date line between them. One is almost a day ahead of the other."
+},
+{
+"q": 5513,
+"name": "Lake Baikal",
+"kind": "lake",
+"lat": 53.5,
+"lon": 108,
+"wiki": "Lake Baikal",
+"fact": "The deepest lake in the world. It holds more than a fifth of all the fresh water on the planet's surface.",
+"roll": 45
+},
+{
+"q": 498671,
+"name": "Lake Hillier",
+"kind": "pink lake",
+"lat": -34.0958,
+"lon": 123.2028,
+"wiki": "Lake Hillier",
+"fact": "The water is bright pink, and it stays pink even in a bottle."
+},
+{
+"q": 1522557,
+"name": "Lake Retba",
+"kind": "pink lake",
+"lat": 14.8383,
+"lon": -17.2448,
+"wiki": "Lake Retba",
+"fact": "Salt-loving algae turn this lake pink, and it is salty enough to float in easily."
+},
+{
+"q": 827202,
+"name": "Lake Karachay",
+"kind": "poisoned lake",
+"lat": 55.6783,
+"lon": 60.7997,
+"wiki": "Lake Karachay",
+"fact": "Once called the most polluted place on Earth. It has since been filled in with rock and concrete."
+},
+{
+"q": 3850429,
+"name": "Spotted Lake",
+"kind": "mineral lake",
+"lat": 49.0781,
+"lon": -119.5669,
+"wiki": "Spotted Lake",
+"fact": "In summer the water dries into hundreds of coloured spots."
+},
+{
+"q": 1544731,
+"name": "Lake Peigneur",
+"kind": "swallowed lake",
+"lat": 29.981,
+"lon": -91.983,
+"wiki": "Lake Peigneur",
+"fact": "In 1980 a drill broke into the salt mine below and the whole lake drained away like a bath."
+},
+{
+"q": 329266,
+"name": "Crater Lake",
+"kind": "volcano lake",
+"lat": 42.95,
+"lon": -122.1,
+"wiki": "Crater Lake",
+"fact": "No river runs in or out. Every drop of this lake fell as rain or snow.",
+"roll": 12
+},
+{
+"q": 35883,
+"name": "Aral Sea",
+"kind": "vanished sea",
+"lat": 45,
+"lon": 60,
+"wiki": "Aral Sea",
+"fact": "It was once the fourth-largest lake in the world. By 2007 most of it had dried up into desert.",
+"roll": 45
+},
+{
+"q": 750989,
+"name": "Moynaq",
+"kind": "stranded port",
+"lat": 43.7667,
+"lon": 59.0333,
+"wiki": "Moynaq",
+"fact": "A fishing port with no sea. Its boats still lie on the sand."
+},
+{
+"q": 1512672,
+"name": "The Catatumbo lightning",
+"kind": "lightning",
+"lat": 9.3442,
+"lon": -71.7106,
+"wiki": "Catatumbo lightning",
+"fact": "Storms light up this spot on 140 to 160 nights a year, for about nine hours at a time."
+},
+{
+"q": 76122,
+"name": "Salar de Uyuni",
+"kind": "salt flat",
+"lat": -20.1338,
+"lon": -67.4891,
+"wiki": "Salar de Uyuni",
+"fact": "The largest salt flat in the world. After rain it turns into the world's largest mirror.",
+"roll": 45
+},
+{
+"q": 590742,
+"name": "Dallol",
+"kind": "acid springs",
+"lat": 14.2417,
+"lon": 40.3,
+"wiki": "Dallol (hydrothermal system)",
+"fact": "Ponds of green acid among fields of yellow salt. The acid here is some of the strongest found in nature."
+},
+{
+"q": 903,
+"name": "Erta Ale",
+"kind": "lava lake",
+"lat": 13.6064,
+"lon": 40.6614,
+"wiki": "Erta Ale",
+"fact": "Its name means \"smoking mountain\". People here call its southernmost pit the gateway to hell."
+},
+{
+"q": 86486,
+"name": "Great Blue Hole",
+"kind": "sinkhole",
+"lat": 17.3153,
+"lon": -87.5344,
+"wiki": "Great Blue Hole",
+"fact": "A cave that the sea swallowed. It is over 300 metres across and 124 metres deep."
+},
+{
+"q": 4777,
+"name": "Mount Roraima",
+"kind": "table mountain",
+"lat": 5.1433,
+"lon": -60.7625,
+"wiki": "Mount Roraima",
+"fact": "A mountain with a flat top and cliffs all round. Three countries meet on it.",
+"roll": 14
+},
+{
+"q": 80299,
+"name": "Angel Falls",
+"kind": "waterfall",
+"lat": 5.9675,
+"lon": -62.5356,
+"wiki": "Angel Falls",
+"fact": "The tallest unbroken waterfall in the world: 979 metres from top to bottom."
+},
+{
+"q": 327590,
+"name": "Racetrack Playa",
+"kind": "sliding stones",
+"lat": 36.6813,
+"lon": -117.5627,
+"wiki": "Racetrack Playa",
+"fact": "Heavy stones slide across this dry lake by themselves, leaving long tracks. Thin sheets of ice and wind push them."
+},
+{
+"q": 177397,
+"name": "Area 51",
+"kind": "secret base",
+"lat": 37.2333,
+"lon": -115.8083,
+"wiki": "Area 51",
+"fact": "The US Air Force did not admit that this base existed until 1998."
+},
+{
+"q": 431381,
+"name": "Meteor Crater",
+"kind": "meteorite crater",
+"lat": 35.0281,
+"lon": -111.0233,
+"wiki": "Meteor Crater",
+"fact": "A lump of iron about 50 metres wide hit here some 50,000 years ago."
+},
+{
+"q": 55816,
+"name": "Chicxulub crater",
+"kind": "buried crater",
+"lat": 21.4,
+"lon": -89.5,
+"wiki": "Chicxulub crater",
+"fact": "The rock that ended the dinosaurs landed here. You can't see the crater: it is buried.",
+"roll": 30
+},
+{
+"q": 756106,
+"name": "Manicouagan Reservoir",
+"kind": "ring lake",
+"lat": 51.1272,
+"lon": -68.7472,
+"wiki": "Manicouagan Reservoir",
+"fact": "A ring-shaped lake in the scar of a meteorite 5 km wide. People call it the Eye of Quebec.",
+"roll": 40
+},
+{
+"q": 1862522,
+"name": "Pingualuit crater",
+"kind": "crater lake",
+"lat": 61.2775,
+"lon": -73.66,
+"wiki": "Pingualuit crater",
+"fact": "A nearly perfect circle, filled with some of the clearest water in the world."
+},
+{
+"q": 125953,
+"name": "The Tunguska explosion",
+"kind": "explosion site",
+"lat": 60.9031,
+"lon": 101.9097,
+"wiki": "Tunguska event",
+"fact": "In 1908 something exploded in the sky here and flattened more than 2,000 square kilometres of forest.",
+"roll": 26
+},
+{
+"q": 192098,
+"name": "Oymyakon",
+"kind": "coldest town",
+"lat": 63.4608,
+"lon": 142.7858,
+"wiki": "Oymyakon",
+"fact": "The coldest place on Earth where people live all year. School closes only when it drops below minus 55."
+},
+{
+"q": 175517,
+"name": "Norilsk",
+"kind": "arctic city",
+"lat": 69.3333,
+"lon": 88.2167,
+"wiki": "Norilsk",
+"fact": "A big city with no road to the rest of the country."
+},
+{
+"q": 25923,
+"name": "Longyearbyen",
+"kind": "arctic town",
+"lat": 78.22,
+"lon": 15.65,
+"wiki": "Longyearbyen",
+"fact": "The world's second northernmost town. Farther north there is almost nothing but research and weather stations."
+},
+{
+"q": 845396,
+"name": "Pyramiden",
+"kind": "ghost town",
+"lat": 78.6561,
+"lon": 16.325,
+"wiki": "Pyramiden",
+"fact": "A Soviet coal town in the Arctic, closed in 1998. The cold has kept much of it just as it was."
+},
+{
+"q": 201013,
+"name": "Svalbard Global Seed Vault",
+"kind": "seed vault",
+"lat": 78.2358,
+"lon": 15.4914,
+"wiki": "Svalbard Global Seed Vault",
+"fact": "A store of the world's seeds, dug into a frozen mountain in case we ever need to start again."
+},
+{
+"q": 501744,
+"name": "Alert",
+"kind": "northernmost outpost",
+"lat": 82.5,
+"lon": -62.35,
+"wiki": "Alert, Nunavut",
+"fact": "The northernmost place on Earth where people live all year."
+},
+{
+"q": 189113,
+"name": "L'Anse aux Meadows",
+"kind": "viking village",
+"lat": 51.5964,
+"lon": -55.5333,
+"wiki": "L'Anse aux Meadows",
+"fact": "Vikings built houses here about 500 years before Columbus set sail."
+},
+{
+"q": 29025921,
+"name": "Oak Island",
+"kind": "treasure island",
+"lat": 44.5136,
+"lon": -64.2947,
+"wiki": "Oak Island mystery",
+"fact": "People have been digging here for buried treasure for more than 200 years. Nobody has found it."
+},
+{
+"q": 1336091,
+"name": "Sable Island",
+"kind": "horse island",
+"lat": 43.9308,
+"lon": -59.9178,
+"wiki": "Sable Island",
+"fact": "A thin strip of sand in the Atlantic, home to over 550 wild horses. About 350 ships have been lost around it.",
+"roll": 22
+},
+{
+"q": 744553,
+"name": "Churchill",
+"kind": "polar bear town",
+"lat": 58.7808,
+"lon": -94.1869,
+"wiki": "Churchill, Manitoba",
+"fact": "Polar bears walk through this town each autumn. It calls itself the polar bear capital of the world."
+},
+{
+"q": 106594,
+"name": "Wrangel Island",
+"kind": "arctic island",
+"lat": 71.2333,
+"lon": -179.4167,
+"wiki": "Wrangel Island",
+"fact": "Woolly mammoths were still alive here when the pyramids were being built.",
+"roll": 45
+},
+{
+"q": 193331,
+"name": "Kiritimati",
+"kind": "atoll",
+"lat": 1.85,
+"lon": -157.4,
+"wiki": "Kiritimati",
+"fact": "One of the first inhabited places on Earth to see each new year. It is also one of the largest atolls by land area.",
+"roll": 22
+},
+{
+"q": 152225,
+"name": "Bikini Atoll",
+"kind": "atoll",
+"lat": 11.6,
+"lon": 165.4,
+"wiki": "Bikini Atoll",
+"fact": "The swimsuit is named after this place, where 23 nuclear bombs were tested.",
+"roll": 20
+},
+{
+"q": 20795448,
+"name": "Runit Island",
+"kind": "nuclear dome",
+"lat": 11.545,
+"lon": 162.353,
+"wiki": "Runit Island",
+"fact": "A concrete dome here covers radioactive soil from atomic tests."
+},
+{
+"q": 161258,
+"name": "Clipperton Island",
+"kind": "uninhabited atoll",
+"lat": 10.3,
+"lon": -109.2167,
+"wiki": "Clipperton Island",
+"fact": "Nobody lives on this ring of coral. The nearest country, Mexico, is about 1,000 km away.",
+"roll": 9
+},
+{
+"q": 46772,
+"name": "Kerguelen Islands",
+"kind": "remote islands",
+"lat": -49.25,
+"lon": 69.15,
+"wiki": "Kerguelen Islands",
+"fact": "Also called the Desolation Islands. The nearest place where people live for good is more than 3,300 km away.",
+"roll": 45
+},
+{
+"q": 207590,
+"name": "Lalibela",
+"kind": "rock churches",
+"lat": 12.0317,
+"lon": 39.0411,
+"wiki": "Lalibela",
+"fact": "Eleven churches here were carved downwards, out of solid rock."
+},
+{
+"q": 209217,
+"name": "Great Zimbabwe",
+"kind": "ruined city",
+"lat": -20.2667,
+"lon": 30.9333,
+"wiki": "Great Zimbabwe",
+"fact": "A stone city built with no mortar. A whole country took its name from it."
+},
+{
+"q": 9427,
+"name": "Timbuktu",
+"kind": "desert city",
+"lat": 16.7758,
+"lon": -3.0094,
+"wiki": "Timbuktu",
+"fact": "Yes, it is a real place. Hundreds of thousands of old handwritten books were collected here over the centuries."
+},
+{
+"q": 630678,
+"name": "Tree of Ténéré",
+"kind": "lonely tree",
+"lat": 17.7442,
+"lon": 10.0828,
+"wiki": "Tree of Ténéré",
+"fact": "Once thought to be the most isolated tree on Earth. In 1973 a truck driver managed to hit it."
+},
+{
+"q": 841050,
+"name": "Qattara Depression",
+"kind": "sunken desert",
+"lat": 30,
+"lon": 27.5,
+"wiki": "Qattara Depression",
+"fact": "The ground here sinks to 133 metres below the level of the sea.",
+"roll": 45
+},
+{
+"q": 2008735,
+"name": "Siwa Oasis",
+"kind": "oasis",
+"lat": 29.2053,
+"lon": 25.5194,
+"wiki": "Siwa Oasis",
+"fact": "Alexander the Great crossed the desert to visit the oracle here. It is said he followed birds to find the way."
+},
+{
+"q": 134140,
+"name": "Abu Simbel",
+"kind": "temple",
+"lat": 22.3369,
+"lon": 31.6256,
+"wiki": "Abu Simbel",
+"fact": "This whole temple was cut up and moved uphill in the 1960s to save it from a rising lake."
+},
+{
+"q": 5788,
+"name": "Petra",
+"kind": "rock city",
+"lat": 30.3285,
+"lon": 35.4444,
+"wiki": "Petra",
+"fact": "A city carved into pink cliffs, unknown to the West until 1812."
+},
+{
+"q": 1656524,
+"name": "Wabar craters",
+"kind": "meteorite craters",
+"lat": 21.5025,
+"lon": 50.4742,
+"wiki": "Wabar craters",
+"fact": "A meteorite fell here and left black glass in the sand. Its discoverer had come looking for a lost city."
+},
+{
+"q": 192518,
+"name": "Shibam",
+"kind": "mudbrick city",
+"lat": 15.9269,
+"lon": 48.6267,
+"wiki": "Shibam",
+"fact": "High-rise buildings made of mud, some of them eleven storeys tall. It is called the Manhattan of the desert."
+},
+{
+"q": 613251,
+"name": "Band-e Amir National Park",
+"kind": "blue lakes",
+"lat": 34.8397,
+"lon": 67.2308,
+"wiki": "Band-e Amir National Park",
+"fact": "Six deep blue lakes held back by natural walls of mineral."
+},
+{
+"q": 192981,
+"name": "Minaret of Jam",
+"kind": "lost tower",
+"lat": 34.3966,
+"lon": 64.5161,
+"wiki": "Minaret of Jam",
+"fact": "A 65-metre tower standing alone in a remote valley."
+},
+{
+"q": 43512,
+"name": "K2",
+"kind": "mountain",
+"lat": 35.8825,
+"lon": 76.5133,
+"wiki": "K2",
+"fact": "The second-highest mountain on Earth. Until 2021 nobody had climbed it in winter."
+},
+{
+"q": 5725,
+"name": "Mohenjo-daro",
+"kind": "ancient city",
+"lat": 27.3292,
+"lon": 68.1389,
+"wiki": "Mohenjo-daro",
+"fact": "About 4,500 years ago this city already had drains and baths. Nobody can read its writing."
+},
+{
+"q": 1112110,
+"name": "Roopkund",
+"kind": "skeleton lake",
+"lat": 30.2622,
+"lon": 79.7317,
+"wiki": "Roopkund",
+"fact": "When the snow melts, human skeletons show at the bottom of this small lake. They come from different centuries."
+},
+{
+"q": 2708616,
+"name": "Mawsynram",
+"kind": "wettest village",
+"lat": 25.2989,
+"lon": 91.5814,
+"wiki": "Mawsynram",
+"fact": "One of the wettest places on Earth: nearly 12 metres of rain in a year."
+},
+{
+"q": 229107,
+"name": "Mount Kailash",
+"kind": "sacred mountain",
+"lat": 31.0667,
+"lon": 81.3125,
+"wiki": "Mount Kailash",
+"fact": "Sacred in four religions. Nobody is recorded as ever having reached the top."
+},
+{
+"q": 319412,
+"name": "Lop Nur",
+"kind": "dried-up lake",
+"lat": 40.1667,
+"lon": 90.5833,
+"wiki": "Lop Nur",
+"fact": "Some called it the wandering lake. Now it is a dry bed with a giant potash works on it.",
+"roll": 40
+},
+{
+"q": 677164,
+"name": "Flaming Cliffs",
+"kind": "fossil cliffs",
+"lat": 44.1385,
+"lon": 103.7278,
+"wiki": "Flaming Cliffs",
+"fact": "The first dinosaur eggs ever discovered were found here in the 1920s."
+},
+{
+"q": 177477,
+"name": "Baikonur Cosmodrome",
+"kind": "spaceport",
+"lat": 45.965,
+"lon": 63.305,
+"wiki": "Baikonur Cosmodrome",
+"fact": "The first satellite and the first person in space both left from here."
+},
+{
+"q": 1328958,
+"name": "Derinkuyu underground city",
+"kind": "underground city",
+"lat": 38.3735,
+"lon": 34.7351,
+"wiki": "Derinkuyu underground city",
+"fact": "A city dug 85 metres down, with room for as many as 20,000 people and their animals."
+},
+{
+"q": 214944,
+"name": "Göbekli Tepe",
+"kind": "ancient temple",
+"lat": 37.2236,
+"lon": 38.9217,
+"wiki": "Göbekli Tepe",
+"fact": "People raised these stone pillars more than 11,000 years ago. They are among the oldest known in the world."
+},
+{
+"q": 105893254,
+"name": "Pamukkale",
+"kind": "white terraces",
+"lat": 37.9239,
+"lon": 29.1233,
+"wiki": "Pamukkale",
+"fact": "White steps of stone, left behind by hot spring water. The name means \"cotton castle\"."
+},
+{
+"q": 3125051,
+"name": "Meteora",
+"kind": "cliff monasteries",
+"lat": 39.7142,
+"lon": 21.6311,
+"wiki": "Meteora",
+"fact": "Monks built their homes on top of stone pillars. Six monasteries are still in use."
+},
+{
+"q": 130321,
+"name": "Mount Athos",
+"kind": "monk republic",
+"lat": 40.1583,
+"lon": 24.3272,
+"wiki": "Mount Athos",
+"fact": "A whole peninsula run by monks. Women are not allowed in, by law and by tradition.",
+"roll": 24
+},
+{
+"q": 131148,
+"name": "Stromboli",
+"kind": "volcano",
+"lat": 38.7939,
+"lon": 15.2111,
+"wiki": "Stromboli",
+"fact": "It has erupted almost without a break for over 2,000 years. Sailors call it the Lighthouse of the Mediterranean.",
+"roll": 9
+},
+{
+"q": 52285,
+"name": "Craco",
+"kind": "ghost town",
+"lat": 40.3786,
+"lon": 16.44,
+"wiki": "Craco",
+"fact": "A hilltop town left empty after landslides. Film crews love it."
+},
+{
+"q": 20892,
+"name": "Mont-Saint-Michel",
+"kind": "tidal island",
+"lat": 48.636,
+"lon": -1.511,
+"wiki": "Mont-Saint-Michel",
+"fact": "Twice a day the sea can turn this village into an island."
+},
+{
+"q": 206137,
+"name": "Rockall",
+"kind": "lonely rock",
+"lat": 57.5963,
+"lon": -13.6873,
+"wiki": "Rockall",
+"fact": "A single rock about 25 metres wide in the middle of the Atlantic. Several countries have argued over it."
+},
+{
+"q": 166479,
+"name": "St Kilda",
+"kind": "abandoned islands",
+"lat": 57.815,
+"lon": -8.5875,
+"wiki": "St Kilda, Scotland",
+"fact": "People lived here for thousands of years. In 1930 the last 36 asked to be taken away."
+},
+{
+"q": 207193,
+"name": "Skellig Michael",
+"kind": "monk island",
+"lat": 51.7714,
+"lon": -10.5389,
+"wiki": "Skellig Michael",
+"fact": "Monks lived on this rock for centuries. Later it was a hiding place in Star Wars."
+},
+{
+"q": 106187,
+"name": "Giant's Causeway",
+"kind": "stone steps",
+"lat": 55.2408,
+"lon": -6.5117,
+"wiki": "Giant's Causeway",
+"fact": "About 40,000 stone columns fit together like tiles. Legend says a giant laid them."
+},
+{
+"q": 13706,
+"name": "Principality of Sealand",
+"kind": "sea fort country",
+"lat": 51.8952,
+"lon": 1.4805,
+"wiki": "Principality of Sealand",
+"fact": "An old sea fort whose owners say it is a country. Nobody else agrees."
+},
+{
+"q": 620634,
+"name": "Bir Tawil",
+"kind": "unclaimed land",
+"lat": 21.8692,
+"lon": 33.7478,
+"wiki": "Bir Tawil",
+"fact": "Neither Egypt nor Sudan wants this land. It is one of the last places on Earth that no country claims.",
+"roll": 30
+},
+{
+"q": 779188,
+"name": "Coober Pedy",
+"kind": "underground town",
+"lat": -29.0111,
+"lon": 134.7556,
+"wiki": "Coober Pedy",
+"fact": "It gets so hot that many people here live underground."
+},
+{
+"q": 33910,
+"name": "Uluru",
+"kind": "sacred rock",
+"lat": -25.345,
+"lon": 131.0361,
+"wiki": "Uluru",
+"fact": "It stands 348 metres high, and most of it is still under the ground."
+},
+{
+"q": 3569521,
+"name": "Wittenoom",
+"kind": "erased town",
+"lat": -22.2397,
+"lon": 118.3347,
+"wiki": "Wittenoom, Western Australia",
+"fact": "This town was taken off the maps because of asbestos."
+},
+{
+"q": 2415778,
+"name": "Pinnacles Desert",
+"kind": "stone spikes",
+"lat": -30.6058,
+"lon": 115.1575,
+"wiki": "The Pinnacles (Western Australia)",
+"fact": "Thousands of limestone spikes stand in yellow sand. Some are taller than two people."
+},
+{
+"q": 846967,
+"name": "Nan Madol",
+"kind": "ruined sea city",
+"lat": 6.8419,
+"lon": 158.3322,
+"wiki": "Nan Madol",
+"fact": "A city of about 90 small islands, all built by hand on a reef."
+},
+{
+"q": 209638,
+"name": "Yap",
+"kind": "stone money island",
+"lat": 9.5,
+"lon": 138.1167,
+"wiki": "Yap",
+"fact": "The money here includes stone discs up to 4 metres wide. People often spend them without moving them."
+},
+{
+"q": 82613,
+"name": "Krakatoa",
+"kind": "volcano",
+"lat": -6.102,
+"lon": 105.423,
+"wiki": "Krakatoa",
+"fact": "In 1883 this volcano blew up. People heard it about 4,800 km away."
+},
+{
+"q": 977422,
+"name": "Chocolate Hills",
+"kind": "cone hills",
+"lat": 9.9167,
+"lon": 124.1667,
+"wiki": "Chocolate Hills",
+"fact": "At least 1,260 hills of almost the same shape. The grass turns chocolate brown in the dry season."
+},
+{
+"q": 44889,
+"name": "Sơn Đoòng Cave",
+"kind": "giant cave",
+"lat": 17.4569,
+"lon": 106.2875,
+"wiki": "Hang Sơn Đoòng",
+"fact": "The largest natural cave in the world. Parts of the roof have fallen in, so trees grow inside it."
+},
+{
+"q": 870258,
+"name": "Plain of Jars",
+"kind": "stone jars",
+"lat": 19.4311,
+"lon": 103.1525,
+"wiki": "Plain of Jars",
+"fact": "Thousands of giant stone jars stand on these hills. They may have been used in burials."
+},
+{
+"q": 2620036,
+"name": "The Nazca lines",
+"kind": "desert drawings",
+"lat": -14.6975,
+"lon": -75.135,
+"wiki": "Nazca lines",
+"fact": "Giant drawings scratched into the desert more than 1,500 years ago. They are best seen from the air."
+},
+{
+"q": 852929,
+"name": "La Rinconada",
+"kind": "highest town",
+"lat": -14.6325,
+"lon": -69.4458,
+"wiki": "La Rinconada, Peru",
+"fact": "The highest permanent town in the world, more than 5,000 metres up beside a gold mine."
+},
+{
+"q": 223385,
+"name": "Cueva de las Manos",
+"kind": "hand cave",
+"lat": -47.1558,
+"lon": -70.6572,
+"wiki": "Cueva de las Manos",
+"fact": "The walls are covered with the outlines of hands. The oldest are more than 9,000 years old."
+},
+{
+"q": 2525050,
+"name": "Villa Epecuén",
+"kind": "drowned town",
+"lat": -37.1308,
+"lon": -62.8075,
+"wiki": "Villa Epecuén",
+"fact": "A lake drowned this town in 1985. About 25 years later the water went away again."
+},
+{
+"q": 1437077,
+"name": "Fordlândia",
+"kind": "failed city",
+"lat": -3.8314,
+"lon": -55.4975,
+"wiki": "Fordlândia",
+"fact": "Henry Ford built a town in the Amazon to grow rubber. It failed, and was abandoned in 1934."
+},
+{
+"q": 656597,
+"name": "Meeting of Waters",
+"kind": "two-coloured river",
+"lat": -3.1367,
+"lon": -59.9047,
+"wiki": "Meeting of Waters",
+"fact": "A black river and a brown one run side by side here for 6 km without mixing."
+},
+{
+"q": 914225,
+"name": "Inaccessible Island",
+"kind": "uninhabited island",
+"lat": -37.3,
+"lon": -12.68,
+"wiki": "Inaccessible Island",
+"fact": "Home to the smallest flightless bird in the world."
+},
+{
+"q": 1190524,
+"name": "Cave of the Crystals",
+"kind": "crystal cave",
+"lat": 27.8508,
+"lon": -105.4964,
+"wiki": "Cave of the Crystals",
+"fact": "Giant crystals fill this cave. It gets so hot, up to 58 °C, that people can stay only about ten minutes."
+},
+{
+"q": 231620,
+"name": "Parícutin",
+"kind": "newborn volcano",
+"lat": 19.4931,
+"lon": -102.2511,
+"wiki": "Parícutin",
+"fact": "In 1943 this volcano began as a crack in a farmer's cornfield."
+},
+{
+"q": 15401946,
+"name": "The Island of the Dolls",
+"kind": "doll island",
+"lat": 19.2729,
+"lon": -99.0881,
+"wiki": "Island of the Dolls",
+"fact": "Hundreds of old dolls hang around this small island. Visitors leave offerings for them."
+},
+{
+"q": 962405,
+"name": "Monowi",
+"kind": "one-person town",
+"lat": 42.8308,
+"lon": -98.3294,
+"wiki": "Monowi, Nebraska",
+"fact": "In 2010 the census found one person living here. She was the mayor, the clerk and the librarian."
+},
+{
+"q": 79716,
+"name": "Whittier",
+"kind": "one-building town",
+"lat": 60.7742,
+"lon": -148.6778,
+"wiki": "Whittier, Alaska",
+"fact": "Nearly everyone in this town lives in the same building."
+},
+{
+"q": 79809,
+"name": "Utqiagvik",
+"kind": "polar night town",
+"lat": 71.2906,
+"lon": -156.7886,
+"wiki": "Utqiagvik, Alaska",
+"fact": "The sun sets here on November 18 and does not come up again until January 23."
+},
+{
+"q": 503301,
+"name": "Salton Sea",
+"kind": "accidental lake",
+"lat": 33.3131,
+"lon": -115.8344,
+"wiki": "Salton Sea",
+"fact": "This lake was made by mistake in 1905, when the Colorado River broke through a canal.",
+"roll": 28
+},
+{
+"q": 1012806,
+"name": "Green Bank",
+"kind": "quiet town",
+"lat": 38.42,
+"lon": -79.8314,
+"wiki": "Green Bank, West Virginia",
+"fact": "Wi-Fi and mobile phones are restricted here, so a giant telescope can listen to space."
+},
+{
+"q": 3476581,
+"name": "Supai",
+"kind": "canyon village",
+"lat": 36.23,
+"lon": -112.6925,
+"wiki": "Supai, Arizona",
+"fact": "The post still comes to this village by mule."
+},
+{
+"q": 921090,
+"name": "Pando",
+"kind": "giant tree",
+"lat": 38.525,
+"lon": -111.75,
+"wiki": "Pando (tree)",
+"fact": "It looks like a forest, but it is one single tree with about 47,000 stems."
+},
+{
+"q": 1422831,
+"name": "Grand Prismatic Spring",
+"kind": "rainbow spring",
+"lat": 44.525,
+"lon": -110.8381,
+"wiki": "Grand Prismatic Spring",
+"fact": "One of the three largest hot springs in the world. Its colours come from tiny living things."
+},
+{
+"q": 306201,
+"name": "Devils Tower",
+"kind": "stone tower",
+"lat": 44.5906,
+"lon": -104.7153,
+"wiki": "Devils Tower",
+"fact": "The first national monument in the United States, and the landing site in Close Encounters of the Third Kind."
+},
+{
+"q": 332628,
+"name": "Lake Nyos",
+"kind": "deadly lake",
+"lat": 6.4381,
+"lon": 10.2989,
+"wiki": "Lake Nyos",
+"fact": "Gas builds up at the bottom of this lake. Pipes now let it out safely."
+},
+{
+"q": 12495,
+"name": "Burj Khalifa",
+"kind": "tower",
+"lat": 25.1972,
+"lon": 55.2742,
+"wiki": "Burj Khalifa",
+"fact": "The tallest building in the world. Its roof is 828 metres up."
+},
+{
+"q": 757666,
+"name": "Semipalatinsk Test Site",
+"kind": "nuclear test site",
+"lat": 50.3833,
+"lon": 77.7833,
+"wiki": "Semipalatinsk Test Site",
+"fact": "The Soviet Union set off 456 nuclear tests on these plains.",
+"roll": 26
+},
+{
+"q": 1315012,
+"name": "Snæfellsjökull",
+"kind": "volcano glacier",
+"lat": 64.8,
+"lon": -23.7833,
+"wiki": "Snæfellsjökull",
+"fact": "In Jules Verne's novel, this is where you climb down to the centre of the Earth."
+},
+{
+"q": 1203794,
+"name": "Point Roberts",
+"kind": "cut-off town",
+"lat": 48.9864,
+"lon": -123.0569,
+"wiki": "Point Roberts, Washington",
+"fact": "Part of the United States, but to drive there you have to go through Canada."
+},
+{
+"q": 9811,
+"name": "Baarle-Nassau",
+"kind": "tangled border",
+"lat": 51.45,
+"lon": 4.9333,
+"wiki": "Baarle-Nassau",
+"fact": "There are 22 pieces of Belgium scattered through this Dutch town. House numbers show which country each home is in."
+},
+{
+"q": 1022918,
+"name": "Kowloon Walled City",
+"kind": "vanished city",
+"lat": 22.3322,
+"lon": 114.1903,
+"wiki": "Kowloon Walled City",
+"fact": "Some 33,000 people once lived in this single block. It is now a quiet park."
+},
+{
+"q": 217265,
+"name": "Cappadocia",
+"kind": "fairy chimneys",
+"lat": 38.6183,
+"lon": 34.8672,
+"wiki": "Cappadocia",
+"fact": "People carved homes, churches and whole towns into these soft rock towers.",
+"roll": 16
+},
+{
+"q": 17638329,
+"name": "Zhangye National Geopark",
+"kind": "striped hills",
+"lat": 38.9156,
+"lon": 100.1332,
+"wiki": "Zhangye National Geopark",
+"fact": "The hills are striped red, yellow and green, like a layer cake tipped on its side."
+},
+{
+"q": 23883,
+"name": "Dead Sea",
+"kind": "salt lake",
+"lat": 31.5,
+"lon": 35.48,
+"wiki": "Dead Sea",
+"fact": "The lowest place on land anywhere on Earth. You can't sink in it.",
+"roll": 40
+}
+]

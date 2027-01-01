@@ -2,24 +2,39 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export default defineSchema({
-  // Which squares are clear, packed as one bit each. 18 rows, one per ten degrees of
-  // latitude, so a new discovery only re-sends a few hundred bytes to everyone.
-  bands: defineTable({ band: v.number(), bits: v.bytes(), land: v.number() }).index("by_band", ["band"]),
+  // The view from space: how clear each 111 km block is, one byte each. 18 rows, one per ten
+  // degrees of latitude, so a change re-sends a few thousand bytes, not the planet.
+  bands: defineTable({ band: v.number(), levels: v.bytes(), squares: v.number(), finds: v.number() }).index("by_band", ["band"]),
 
-  // One row per cleared square: who got there first, and what they called it.
-  squares: defineTable({
-    cell: v.number(),
-    explorer: v.id("explorers"),
-    nick: v.string(),
-    near: v.optional(v.string()),
-    name: v.optional(v.string()),
-    lat: v.optional(v.number()), // where they were when they named it
-    lon: v.optional(v.number()),
-    namedAt: v.optional(v.number()),
-    reports: v.optional(v.number()),
+  // Up close: one row per block that anybody has been to. 400 small squares as bits, and for
+  // each square one byte saying which of `people` discovered it.
+  blocks: defineTable({
+    block: v.number(),
+    bits: v.bytes(),
+    who: v.bytes(),
+    people: v.array(v.object({ id: v.id("explorers"), nick: v.string() })),
+    count: v.number(),
+    told: v.number(), // the count when the view from space was last updated
+  }).index("by_block", ["block"]),
+
+  // Everything there is to find. Loaded from Wikidata with `npx convex import`, never by visitors.
+  places: defineTable({
+    q: v.number(), tile: v.number(), name: v.string(), kind: v.string(),
+    lat: v.number(), lon: v.number(), roll: v.number(), wonder: v.boolean(),
+  }).index("by_q", ["q"]),
+
+  // Places somebody has found, and who got there first.
+  finds: defineTable({
+    q: v.number(), tile: v.number(), name: v.string(), kind: v.string(),
+    lat: v.number(), lon: v.number(), wonder: v.boolean(),
+    explorer: v.id("explorers"), nick: v.string(), visitors: v.number(),
   })
-    .index("by_cell", ["cell"])
-    .index("by_named", ["namedAt"]),
+    .index("by_q", ["q"])
+    .index("by_tile", ["tile"]),
+
+  // Each visitor's own logbook.
+  visits: defineTable({ explorer: v.id("explorers"), q: v.number(), find: v.id("finds"), first: v.boolean() })
+    .index("by_explorer", ["explorer", "q"]),
 
   // `key` is the visitor's secret, kept in their browser. It never leaves the server.
   explorers: defineTable({
@@ -28,12 +43,12 @@ export default defineSchema({
     lat: v.optional(v.number()),
     lon: v.optional(v.number()),
     seenAt: v.number(),
-    cleared: v.number(),
+    squares: v.number(),
+    finds: v.number(),
+    foundAt: v.number(),
     allowance: v.number(),
     allowanceAt: v.number(),
   })
     .index("by_key", ["key"])
     .index("by_seen", ["seenAt"]),
-
-  reports: defineTable({ cell: v.number(), explorer: v.id("explorers") }).index("by_cell", ["cell", "explorer"]),
 });

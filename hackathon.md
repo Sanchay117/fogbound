@@ -1,14 +1,26 @@
 # Fogbound: build log
 
-The whole Earth starts under fog. Everyone online clears the same planet. Drop somewhere real, lift the fog for everybody, and name the place if you got there first.
+The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
-## Jan 1, 2027: first playable version
-- Cut the Earth into 41,252 squares about 111 km wide. 11,391 of them count as land (Natural Earth shapes, Antarctica left out because the free satellite mosaic has no usable pictures there).
-- Convex holds the shared planet. The cleared squares are packed as bits in 18 rows, one per ten degrees of latitude, so a new discovery re-sends a few hundred bytes to everyone, not the whole map.
-- Landing spots come from Wikidata (CC0). 7,110 land squares, 62%, have a named place to land on. The first download included 2,284 craters that are not on Earth. They are filtered out.
-- The fog is a shader drawn on a MapLibre globe, over the Sentinel-2 cloudless mosaic by EOX.
-- Names are checked on the server: no slurs, links, phone numbers or markup. Two different visitors reporting a name hides it.
-- `node scripts/check-backend.ts` plays a second visitor and tries to cheat: clearing squares far away, naming someone else's square, renaming, racing across the map. All 15 checks pass.
+## Jan 1, 2027, evening: made it about exploring
+The first version had squares 111 km wide and let you name them. It was pretty, but there was nothing to do after you landed. So:
+- **Small squares.** About 5.5 km wide, 400 to each old one. You only see what is close to you, and the fog lifts as you move. Each 111 km block is one Convex document: 50 bytes say which squares are clear, 400 bytes say who discovered each one.
+- **No naming.** Every square and every find says who discovered it.
+- **26,282 places to find**, from Wikidata: shipwrecks, ghost towns, craters, caves, lighthouses. They show as glints in the fog with a hint, never a name. Convex checks that you are really close before it counts.
+- **131 of them have a hand-written fact**, and a script checks each one against its Wikipedia article. Reading the sources had me reword 48 of them, most because they said more than the article did.
+- **Other places** get their fact from Wikipedia, in the visitor's browser. Plain rules pick the most surprising sentence. Not every place has one.
+- **Where am I?** A small globe in the corner, and one tap to pull back to a map with borders and city names.
+- **Photos from the ground** come from Wikimedia Commons. Street View opens in Google Maps.
+- `node scripts/check-backend.ts` plays two visitors and tries to cheat. All 14 checks pass, including two people reaching the same place at the same moment.
+
+## Jan 1, 2027, afternoon: first playable version
+- Convex holds the shared planet, and the fog is a shader drawn on a MapLibre globe over the Sentinel-2 cloudless mosaic by EOX.
+- Wikidata's crater list included 2,284 craters that are not on Earth. They are filtered out.
+
+## Limits
+- The pictures show about 10 metres to the dot, so you can see a harbour but not a boat.
+- The server trusts where a visitor says they are. It limits how fast anyone can clear fog or find things, but it can't prove nobody is scripting it.
+- Some places still lead to the wrong article or a dull one. A full check of all of them is running.
 
 ## Not done yet
 - Error reporting with Sentry, hosting, and a test on a real phone.
