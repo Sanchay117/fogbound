@@ -1,3 +1,4 @@
+import { oops } from "./report.ts";
 import { km, tileAt, tilesNear } from "../shared/grid.ts";
 
 export type Place = { q: number; name: string; kind: string; lat: number; lon: number; roll: number; wiki: string; fact?: string };
@@ -38,7 +39,7 @@ export class Places {
     let p = this.asked.get(t);
     if (!p) {
       p = fetch(`/places/${t}.json`).then((r) => r.json()).then((rows: Row[]) => void this.tiles.set(t, rows.map(read)));
-      p.catch(() => this.asked.delete(t)); // try again next time
+      p.catch((e) => (this.asked.delete(t), oops("places", e))); // try again next time
       this.asked.set(t, p);
     }
     return p;

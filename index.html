@@ -31,7 +31,8 @@
 
     <section id="ground">
       <h2 id="title"></h2>
-      <p><b id="land"></b><span id="now"></span></p>
+      <p><b id="land"></b><span id="height"></span></p>
+      <p id="now" class="sky"></p>
       <p id="odd"></p>
       <p id="who"></p>
       <div class="moves">
@@ -46,6 +47,11 @@
     <button id="finds" hidden></button>
     <dialog id="log" aria-labelledby="log-title">
       <h2 id="log-title">Your finds</h2>
+      <form id="naming">
+        <label for="name">Your name on them</label>
+        <div><input id="name" name="name" maxlength="20" autocomplete="nickname" spellcheck="false" enterkeyhint="done" /><button id="save">Save</button></div>
+        <p id="name-says" role="status"></p>
+      </form>
       <ol id="log-list"></ol>
       <form method="dialog"><button class="go">Close</button></form>
     </dialog>

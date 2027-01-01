@@ -2,6 +2,18 @@
 
 The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
+## Jan 1, 2027, 3:40 pm IST: photos, names and Sentry
+- **A gallery for every find.** Up to 24 photos from the place's Wikipedia article and from Wikimedia Commons within 10 km, ground photos first and pictures from space last. Tap one to see them full screen.
+- **Your name on your finds.** Everyone starts with a made-up name like "Lost Walrus" and can change it. Names live in their own small Convex table, so a change shows on every old find and square at once without rewriting them. Rude names and names already taken are refused.
+- **Sentry**, called from `src/report.ts`:
+  - crashes, and failures the game survives (Wikipedia, photos, weather, map pictures, Convex), told once a visit each;
+  - how long a drop and a gallery take, and frames per second on each device;
+  - a "Wrong story?" button on every card. One tap sends the place and what is wrong with it, because wrong articles are this game's known weak spot.
+  - Nothing about who the visitor is. Tested against a stand-in server that recorded everything sent: no secret key and no nickname in it. Not yet connected to a real Sentry project.
+- **The satellite pictures have thin dark lines drawn across very bright snow.** That is in the originals. `src/snow.ts` paints them over as snowy pictures load.
+- The weather has its own line, with a small drawing of it.
+- `node scripts/check-backend.ts` has 17 checks now, and all pass.
+
 ## Jan 1, 2027, 2:50 pm IST: made it about exploring
 The first version had squares 111 km wide and let you name them. It was pretty, but there was nothing to do after you landed. So:
 - **Small squares.** About 5.5 km wide, 400 to each old one. You only see what is close to you, and the fog lifts as you move. Each 111 km block is one Convex document: 50 bytes say which squares are clear, 400 bytes say who discovered each one.
@@ -20,7 +32,8 @@ The first version had squares 111 km wide and let you name them. It was pretty, 
 ## Limits
 - The pictures show about 10 metres to the dot, so you can see a harbour but not a boat.
 - The server trusts where a visitor says they are. It limits how fast anyone can clear fog or find things, but it can't prove nobody is scripting it.
-- Some places still lead to the wrong article or a dull one. A full check of all of them is running.
+- Some places still lead to the wrong article or a dull one. A full check of all of them is about a quarter done.
+- Names are checked against a list of English swear words only.
 
 ## Not done yet
-- Error reporting with Sentry, hosting, and a test on a real phone.
+- Connecting a real Sentry project, hosting, and a test on a real phone.

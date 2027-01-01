@@ -4,13 +4,16 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { Map as GlMap, Marker, setWorkerUrl, type PaddingOptions } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
+import { ConvexError } from "convex/values";
 import { PER_BLOCK, bearing, cellAt, km, squareAt, squaresNear, tilesNear } from "../shared/grid.ts";
 import { Card, type Result } from "./card.ts";
 import { FogLayer, Veil } from "./fog-layer.ts";
 import { Glints } from "./glints.ts";
 import { Net, type Find, type Lantern, type Logged } from "./net.ts";
 import { Places, type Place } from "./places.ts";
-import { Where, conditions } from "./where.ts";
+import { found as counted, oops, smoothness, timed } from "./report.ts";
+import "./snow.ts";
+import { Where, conditions, paintWeather } from "./where.ts";
 
 setWorkerUrl(workerUrl);
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -77,7 +80,7 @@ const map = new GlMap({
     version: 8,
     projection: { type: "globe" },
     sources: {
-      earth: { type: "raster", tileSize: 256, maxzoom: 14, tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"] },
+      earth: { type: "raster", tileSize: 256, maxzoom: 14, tiles: ["earth://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"] },
       borders: { type: "geojson", data: none },
       labels: { type: "geojson", data: none },
       finds: { type: "geojson", data: none },
@@ -86,6 +89,8 @@ const map = new GlMap({
   },
 });
 map.touchZoomRotate.disableRotation();
+map.on("error", (e) => oops("map", e.error));
+map.on("webglcontextlost", () => oops("map", new Error("The graphics card dropped the map")));
 map.setPadding(spacePad());
 if (import.meta.env.DEV) Object.assign(window, { map, net, places, where, fog, look: () => ({ view, drifting, flying, drops }) });
 const setData = (id: string, features: unknown[]) => (map.getSource(id) as unknown as { setData(d: unknown): void }).setData({ type: "FeatureCollection", features });
@@ -136,7 +141,10 @@ function tally() {
     : "";
 }
 void loaded.then(tally);
-void net.start().then(() => showLamps(lanterns)).catch(() => ($("tally").textContent = "Can't reach the others right now. Trying again…"));
+void net.start().then(() => showLamps(lanterns)).catch((e) => {
+  oops("hello", e);
+  $("tally").textContent = "Can't reach the others right now. Trying again…";
+});
 
 let latest: Find[] = [];
 const mine = new Map<number, Logged>();
@@ -222,11 +230,11 @@ const setDrift = (on: boolean) => {
   $("drift").textContent = drifting ? "Stop" : "Drift";
   $("drift").setAttribute("aria-pressed", String(drifting));
 };
-const card = new Card($("card"), () => void leaveCard());
+const card = new Card($("card"), () => void leaveCard(), () => openLog(true));
 
 /** Falls through the fog and lands at a point. */
-async function land(lat: number, lon: number) {
-  if (view === "falling") return;
+const land = (lat: number, lon: number) => (view === "falling" ? Promise.resolve() : timed("Drop through the fog", () => fall(lat, lon)));
+async function fall(lat: number, lon: number) {
   await ready;
   if ((view as View) === "falling") return;
   setDrift(false);
@@ -263,7 +271,11 @@ async function land(lat: number, lon: number) {
   pin = { lat, lon };
   lift();
   look(true);
+  void settle();
+}
+async function settle() {
   await wait(calm ? 0 : 2600);
+  smoothness(() => view === "ground");
   if (view === "ground" && !flying && !card.open) setDrift(true);
 }
 /** Starts a few kilometres short of something, so there is a glint to follow. */
@@ -331,16 +343,18 @@ async function reach(p: Place) {
   let r: Result;
   try {
     r = await net.discover(p.q, c.lat, lonOf(c.lng));
-  } catch {
+  } catch (e) {
+    if (!(e instanceof ConvexError)) oops("discover", e, p); // a ConvexError only means "not yet"
     skipUntil = Date.now() + 2500; // a moment later, try again
     busy = false;
     return;
   }
   const isMine = net.nearbyFinds().find((f) => f.q === p.q)?.explorer === net.me?.id || r.first;
   found.add(p.q);
+  if (!r.again) counted(p.kind, r.first);
   seen.add(p.q);
   fog.roll(p.lat, p.lon, p.roll);
-  card.show(p, r, isMine);
+  card.show(p, r, isMine, net.me);
   const pad = cardPad();
   map.easeTo({ center: [c.lng + (((p.lon - c.lng + 540) % 360) - 180), p.lat], zoom: fit(p.lat, p.roll, pad, 0.96), padding: pad, duration: calm ? 0 : 3000, easing: (t) => 1 - (1 - t) ** 3, essential: true });
   busy = false;
@@ -428,7 +442,7 @@ function lift() {
   // Drawn straight away. The server's answer arrives a moment later and says the same.
   for (const [block, list] of want) fog.open(block, list, true);
   const ids = [...want].flatMap(([block, list]) => list.map((i) => block * PER_BLOCK + i));
-  void net.lift(at.lat, at.lon, ids).catch(() => {});
+  void net.lift(at.lat, at.lon, ids).catch((e) => e instanceof ConvexError || oops("lift", e));
 }
 
 /** Follows what is going on in the blocks on screen that anybody has been to. */
@@ -480,8 +494,13 @@ function look(force = false) {
     weather = at;
     const odd = where.oddities(at.lat, at.lon);
     $("odd").textContent = odd[Math.floor(Math.random() * odd.length)] ?? "";
-    $("now").textContent = "";
-    conditions(at.lat, at.lon).then((t) => weather === at && ($("now").textContent = t ? `, ${t}` : "")).catch(() => {});
+    $("height").textContent = "";
+    paintWeather($("now"), null);
+    conditions(at.lat, at.lon).then((w) => {
+      if (weather !== at) return;
+      paintWeather($("now"), w);
+      $("height").textContent = w?.height ? `, ${w.height}` : "";
+    }).catch((e) => oops("weather", e));
   }
 }
 void mapped.then(() => look(true));
@@ -543,7 +562,25 @@ $("again").onclick = () => void dropAnywhere();
 $("up").onclick = up;
 $("drift").onclick = () => setDrift(!drifting);
 $("where").onclick = () => (view === "chart" ? backDown() : toChart());
-$("finds").onclick = () => $<HTMLDialogElement>("log").showModal();
+/** Everything you found, and the name others see on it. */
+function openLog(naming = false) {
+  const box = $<HTMLInputElement>("name");
+  box.value = net.me?.nick ?? "";
+  $("name-says").textContent = "";
+  $<HTMLDialogElement>("log").showModal();
+  if (naming) box.select();
+  else $("log").querySelector<HTMLElement>(".go")?.focus();
+}
+$("finds").onclick = () => openLog();
+$("naming").onsubmit = async (e) => {
+  e.preventDefault();
+  const says = $("name-says");
+  says.textContent = "Saving…";
+  const problem = await net.rename($<HTMLInputElement>("name").value);
+  says.textContent = problem ?? `Done. Everyone now sees “Discovered by ${net.me!.nick}”.`;
+  says.classList.toggle("bad", !!problem);
+  if (!problem) card.renamed(net.me!.nick);
+};
 for (const ev of ["dragstart", "zoomstart"] as const)
   map.on(ev, (e) => {
     if (!(e as { originalEvent?: Event }).originalEvent) return;
@@ -562,6 +599,7 @@ map.on("click", (e) => {
   } else if (view !== "ground") void land(e.lngLat.lat, lonOf(e.lngLat.lng));
 });
 addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open]")) return; // the logbook or a photo has the keys
   if (e.key === "Escape" && card.open) return void leaveCard();
   const turn: Record<string, number> = { ArrowUp: 0, ArrowRight: Math.PI / 2, ArrowDown: Math.PI, ArrowLeft: -Math.PI / 2 };
   if (view === "ground" && !card.open && e.key in turn) {

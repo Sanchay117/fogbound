@@ -1,6 +1,8 @@
 import { ConvexClient } from "convex/browser";
 import { api } from "../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
+import { ConvexError } from "convex/values";
+import { oops } from "./report.ts";
 import { BANDS, bandStart, getBit } from "../shared/grid.ts";
 
 export type Find = FunctionReturnType<typeof api.fog.latest>[number];
@@ -43,7 +45,7 @@ class Watching {
 export class Net {
   private client = new ConvexClient(import.meta.env.VITE_CONVEX_URL);
   private key = myKey();
-  me: { id: string; nick: string } | null = null;
+  me: { id: string; nick: string; chosen: boolean } | null = null;
   /** How clear each block is, 0 to 255. */
   levels = new Map<number, number>();
   squares = 0;
@@ -128,6 +130,17 @@ export class Net {
   }
   discover(q: number, lat: number, lon: number) {
     return this.client.mutation(api.fog.discover, { key: this.key, q, lat, lon });
+  }
+  /** Changes the name on everything this visitor found. Returns what went wrong, if anything did. */
+  async rename(name: string): Promise<string | null> {
+    try {
+      const nick = await this.client.mutation(api.names.rename, { key: this.key, name });
+      if (this.me) this.me = { ...this.me, nick, chosen: true };
+      return null;
+    } catch (e) {
+      if (!(e instanceof ConvexError)) oops("rename", e);
+      return e instanceof ConvexError ? String(e.data) : "That didn't save. Try again.";
+    }
   }
   move(lat: number, lon: number) {
     return this.client.mutation(api.fog.move, { key: this.key, lat, lon });
