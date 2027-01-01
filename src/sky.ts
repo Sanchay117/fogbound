@@ -31,7 +31,7 @@ export class Sky {
   private flash = 0;
   private nextFlash = 0;
   private told = "";
-  constructor(private canvas: HTMLCanvasElement, private night: HTMLElement, private calm: boolean) {
+  constructor(private canvas: HTMLCanvasElement, private night: HTMLElement, private calm: boolean, private boom: () => void) {
     this.ctx = canvas.getContext("2d")!;
   }
   set(w: Weather | null) {
@@ -100,7 +100,10 @@ export class Sky {
     // Far-off lightning: a soft glow, seldom, and never for people who asked for less motion.
     const t = performance.now();
     if (w?.icon === "storm" && shown && t > this.nextFlash) {
-      if (this.nextFlash) this.flash = 0.34;
+      if (this.nextFlash) {
+        this.flash = 0.34;
+        this.boom();
+      }
       this.nextFlash = t + 9000 + Math.random() * 12000;
     }
     this.flash *= Math.exp(-dt * 3.2);

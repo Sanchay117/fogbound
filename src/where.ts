@@ -30,6 +30,14 @@ export class Where {
     }
     return best && { city: best, away };
   }
+  /** How much of the sea can be heard: 1 out on it, less with the shore in sight, 0 inland. */
+  sea(lat: number, lon: number) {
+    if (!this.countries.length) return 0;
+    if (!this.country(lat, lon)) return 1;
+    const d = 9 / 111.2;
+    const wide = d / Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+    return [[d, 0], [-d, 0], [0, wide], [0, -wide]].some(([y, x]) => !this.country(lat + y, lon + x)) ? 0.6 : 0;
+  }
   /** "180 km north of La Paz", and the country or the sea. */
   describe(lat: number, lon: number): { title: string; land: string | null } {
     const land = this.country(lat, lon);
