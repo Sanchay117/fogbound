@@ -2,7 +2,7 @@
 
 **The whole Earth is under fog, and everyone online shares the same planet.**
 
-**[Play it](https://fogbound-eta.vercel.app/)** (no sign-up) · [Build log](hackathon.md)
+**[Play it](https://fogbound-eta.vercel.app/)** (no sign-up) · **[Watch it](https://youtu.be/3lO8Q2u-DYg)** (1 min 31 s) · [Build log](hackathon.md)
 
 [![The Earth wrapped in fog, with Africa and the Mediterranean showing through a clearing](public/card.jpg)](https://fogbound-eta.vercel.app/)
 
@@ -27,7 +27,7 @@ You drop through the fog at a random spot and land on the real satellite view. G
 | Is Sentry really running? | [`src/report.ts`](src/report.ts), and the **Wrong story?** button on every card. On the live page, filter the browser's network panel for `sentry` (an ad blocker may hide it). |
 | Is it new for Build Break? | The first commit is from January 1, 2027. The [build log](hackathon.md) follows it from there. |
 
-Also in the game: **today's five** (the same five places for everyone on Earth, new at midnight UTC), 17 collections, and postcards that land a friend at the same place.
+Also in the game: the real weather and daylight of wherever you are, **today's five** (the same five places for everyone on Earth, new at midnight UTC), 17 collections, and postcards that land a friend at the same place.
 
 ## What Convex does
 Convex is the planet. Every page watches the same data, so a clearing, a find or a moving lantern shows up everywhere without a reload.

@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** assemblyai-stt-3-7
 - **Started:** 2027-01-01T08:16:42Z
-- **Last updated:** 2027-01-01T11:49:34Z
+- **Last updated:** 2027-01-01T16:18:59Z
 
 ## Partner evidence
 
@@ -91,3 +91,9 @@ to dropped you there without its card, so without its voice. The logbook and the
 finds did the same, so finders couldn't reopen their own place to leave a voice. All of them open
 the card now (`visit` in `src/main.ts`). That check also took a first find on the real planet by
 accident: Culhuacán, discovered by "Quiet Moth", is a test and not a person.
+
+### 2027-01-01 - 85937d0
+Made the demo video (https://youtu.be/3lO8Q2u-DYg, 1 min 31 s). It was filmed in a separate copy
+of the game with its own Convex backend, so it used up no first find on the real planet.
+Played the game through in Firefox as well as Chrome: dropping, a shared link, the card, photos
+and a voice all work there, with no errors.
