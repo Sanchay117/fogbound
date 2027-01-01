@@ -1,0 +1,67 @@
+# Fogbound
+
+**The whole Earth is under fog, and everyone online shares the same planet.**
+
+**[Play it](https://fogbound-eta.vercel.app/)** (no sign-up) · [Build log](hackathon.md)
+
+[![The Earth wrapped in fog, with Africa and the Mediterranean showing through a clearing](public/card.jpg)](https://fogbound-eta.vercel.app/)
+
+You drop through the fog at a random spot and land on the real satellite view. Glints in the fog mark hidden places: shipwrecks, ghost towns, craters, lighthouses. Follow one. If nobody has been there before, everyone who comes after you sees "Discovered by" and your name.
+
+(The clearing in the picture was drawn in for the picture. The real planet is as clear as its visitors have made it.)
+
+## Try it in a minute
+1. Open [the game](https://fogbound-eta.vercel.app/) and press **Drop me somewhere**.
+2. You drift along on your own, and the fog lifts around you. Drag the ground or use the arrow keys to steer.
+3. Tap a glint to head for it. When you reach it you get the story of the place, photos, the weather there right now, and who discovered it.
+4. Open it again in a second window, such as a private one. That counts as another person, so each window sees the other's lantern move, and the fog it clears.
+
+Also there: **today's five** (the same five places for everyone on Earth, new at midnight UTC), 17 collections, postcards that land a friend at the same place, and following another person's lantern.
+
+## What Convex does
+Convex is the planet. Every page watches the same data, so a clearing, a find or a moving lantern shows up everywhere without a reload.
+
+- **Who was first is settled on the server.** A find is one mutation: it checks that you are really close, writes down the discoverer and rolls back the fog, all together. When two people arrive at the same moment, only one is the discoverer.
+- **Limits are on the server too.** One person gets at most ten new discoveries a day in any one ten-degree region, so nobody takes a continent.
+- **The fog is small.** Each 111 km block is one document: 50 bytes say which of its 400 squares are clear, 400 bytes say who cleared each one.
+
+Files: [`convex/schema.ts`](convex/schema.ts), [`convex/fog.ts`](convex/fog.ts), [`convex/names.ts`](convex/names.ts), and the page's side in [`src/net.ts`](src/net.ts).
+
+## What Sentry does
+The stories come from Wikipedia, and some places lead to the wrong article. So every card has a **Wrong story?** button, and one tap sends the place and what is wrong with it to Sentry as feedback. Sentry also gets:
+
+- crashes, and the failures the game survives (Wikipedia, photos, weather, map pictures, Convex), once a visit each;
+- how long a drop and a photo gallery take, and frames per second by screen size.
+
+Nothing about who the visitor is gets sent. File: [`src/report.ts`](src/report.ts).
+
+## Limits
+- The pictures show about 10 metres to the dot, so you can see a harbour but not a boat.
+- The server trusts where a visitor says they are, and someone who clears their browser data starts again as a new person. It limits how fast anyone can clear fog or find things, but can't prove nobody is scripting it.
+- Some places still lead to the wrong article or a dull one. A full check of all 26,282 is about a quarter done.
+- Names are checked against a list of English swear words only.
+
+## Run it yourself
+Needs Node 24. Without a Convex account, the backend runs on your own machine.
+
+```bash
+npm ci
+npx convex dev
+```
+
+Leave that running. In a second terminal:
+
+```bash
+node scripts/list-places.ts
+npx convex import --table places --replace scripts/raw/places.jsonl
+npm run dev
+```
+
+`node scripts/check-backend.ts` plays two visitors against the local backend and tries to cheat. Sentry is optional: see [`.env.example`](.env.example).
+
+## Credits
+- **Satellite pictures:** [Sentinel-2 cloudless](https://cloudless.eox.at) 2020 by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- **Places:** [Wikidata](https://www.wikidata.org), CC0. **Stories:** Wikipedia, CC BY-SA, linked from every card.
+- **Photos:** Wikimedia Commons, each with its author and licence.
+- **Weather:** [Open-Meteo](https://open-meteo.com), CC BY 4.0.
+- **Made with:** [Convex](https://www.convex.dev), [Sentry](https://sentry.io), [MapLibre](https://maplibre.org), [Vite](https://vite.dev).
