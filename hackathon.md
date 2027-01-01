@@ -2,6 +2,17 @@
 
 The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
+## Jan 1, 2027, 3:54 pm IST: a fair planet, and six new things to do on it
+- **You can't pick untouched ground any more.** A drop is random. You can only choose a place somebody has already found, or go to another person.
+- **Nobody can take a continent.** One person gets at most ten new discoveries a day in any one ten-degree region, and the Convex function enforces it. Before this, one person could have taken all 1,394 places in India in an afternoon. Visiting places others found is never limited.
+- **Real weather and night.** Rain and snow fall at the strength and wind direction Open-Meteo reports, and after dark only your own lantern lights the ground. The globe shows where it is night right now.
+- **Postcards.** A picture of the find with its photo, its fact and who discovered it, drawn in the browser, and a link that lands a friend at the same place.
+- **Collections.** Every kind of place belongs to one of 17 sets, such as 843 lighthouses or 873 shipwrecks.
+- **Today's five.** The same five places for everyone on Earth, new at midnight UTC. The page and the server both work out the list from the date.
+- **Other people's lanterns** glide across the ground live. Follow one and you go where they go, even when they drop somewhere new.
+- **Sound**, made in the browser from the weather: wind, waves near the sea, rain, distant thunder, and bells when the fog rolls back. One button turns it off.
+- `node scripts/check-backend.ts` has 22 checks now, and all pass.
+
 ## Jan 1, 2027, 3:40 pm IST: photos, names and Sentry
 - **A gallery for every find.** Up to 24 photos from the place's Wikipedia article and from Wikimedia Commons within 10 km, ground photos first and pictures from space last. Tap one to see them full screen.
 - **Your name on your finds.** Everyone starts with a made-up name like "Lost Walrus" and can change it. Names live in their own small Convex table, so a change shows on every old find and square at once without rewriting them. Rude names and names already taken are refused.
@@ -31,7 +42,7 @@ The first version had squares 111 km wide and let you name them. It was pretty, 
 
 ## Limits
 - The pictures show about 10 metres to the dot, so you can see a harbour but not a boat.
-- The server trusts where a visitor says they are. It limits how fast anyone can clear fog or find things, but it can't prove nobody is scripting it.
+- The server trusts where a visitor says they are, and someone who clears their browser data starts again as a new person with a new daily limit. It limits how fast anyone can clear fog or find things, but it can't prove nobody is scripting it.
 - Some places still lead to the wrong article or a dull one. A full check of all of them is about a quarter done.
 - Names are checked against a list of English swear words only.
 
