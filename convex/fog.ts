@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
+import { namesFor } from "./names.ts";
 import { BANDS, CELLS, PER_BLOCK, bandEnd, bandOf, bandStart, getBit, km, setBit, squareCentre, squaresNear } from "../shared/grid.ts";
 import { nickname } from "./words.ts";
 
@@ -11,7 +12,7 @@ const FIND_EVERY_MS = 2000;
 const STEP = 20; // squares cleared in a block before the view from space hears about it again
 const OTHERS = 255; // after 254 people in one block, the rest share a number
 
-const need = async (ctx: MutationCtx, key: string) => {
+export const need = async (ctx: MutationCtx, key: string) => {
   const me = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
   if (!me) throw new ConvexError("Say hello first.");
   return me;
@@ -26,11 +27,11 @@ export const hello = mutation({
     const old = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (old) {
       await ctx.db.patch(old._id, { seenAt: now });
-      return { id: old._id, nick: old.nick };
+      return { id: old._id, nick: old.nick, chosen: !!(await ctx.db.query("names").withIndex("by_explorer", (q) => q.eq("explorer", old._id)).unique()) };
     }
     const nick = nickname(Math.random(), Math.random());
     const id = await ctx.db.insert("explorers", { key, nick, seenAt: now, squares: 0, finds: 0, foundAt: 0, allowance: BURST, allowanceAt: now });
-    return { id, nick };
+    return { id, nick, chosen: false };
   },
 });
 
@@ -113,13 +114,13 @@ export const discover = mutation({
     if (!onEarth(a.lat, a.lon) || km(a.lat, a.lon, place.lat, place.lon) > Math.max(10, place.roll * 0.6)) throw new ConvexError("You are not close enough yet.");
     const been = await ctx.db.query("visits").withIndex("by_explorer", (q) => q.eq("explorer", me._id).eq("q", a.q)).unique();
     const old = await ctx.db.query("finds").withIndex("by_q", (q) => q.eq("q", a.q)).unique();
-    if (been && old) return { first: been.first, again: true, nick: old.nick, visitors: old.visitors };
+    if (been && old) return { first: been.first, again: true, nick: await namesFor(ctx)(old.explorer, old.nick), visitors: old.visitors };
     if (now - me.foundAt < FIND_EVERY_MS) throw new ConvexError("One find at a time.");
     await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, foundAt: now, finds: me.finds + 1 });
     if (old) {
       await ctx.db.patch(old._id, { visitors: old.visitors + 1 });
       await ctx.db.insert("visits", { explorer: me._id, q: a.q, find: old._id, first: false });
-      return { first: false, again: false, nick: old.nick, visitors: old.visitors + 1 };
+      return { first: false, again: false, nick: await namesFor(ctx)(old.explorer, old.nick), visitors: old.visitors + 1 };
     }
     const { q, tile, name, kind, lat, lon, wonder, roll } = place;
     const find = await ctx.db.insert("finds", { q, tile, name, kind, lat, lon, wonder, explorer: me._id, nick: me.nick, visitors: 1 });
@@ -152,22 +153,24 @@ export const block = query({
   args: { block: v.number() },
   handler: async (ctx, { block }) => {
     const doc = await ctx.db.query("blocks").withIndex("by_block", (q) => q.eq("block", block)).unique();
-    return doc ? { bits: doc.bits, who: doc.who, people: doc.people } : null;
+    if (!doc) return null;
+    const called = namesFor(ctx);
+    return { bits: doc.bits, who: doc.who, people: await Promise.all(doc.people.map(async (p) => ({ id: p.id, nick: await called(p.id, p.nick) }))) };
   },
 });
 
-const shown = (f: Doc<"finds">) => ({ q: f.q, name: f.name, kind: f.kind, lat: f.lat, lon: f.lon, nick: f.nick, explorer: f.explorer, visitors: f.visitors, wonder: f.wonder, at: f._creationTime });
+const shown = (called: ReturnType<typeof namesFor>) => async (f: Doc<"finds">) => ({ q: f.q, name: f.name, kind: f.kind, lat: f.lat, lon: f.lon, nick: await called(f.explorer, f.nick), explorer: f.explorer, visitors: f.visitors, wonder: f.wonder, at: f._creationTime });
 
 /** What has been found in one ten-degree tile. */
 export const findsIn = query({
   args: { tile: v.number() },
-  handler: async (ctx, { tile }) => (await ctx.db.query("finds").withIndex("by_tile", (q) => q.eq("tile", tile)).take(2000)).map(shown),
+  handler: async (ctx, { tile }) => Promise.all((await ctx.db.query("finds").withIndex("by_tile", (q) => q.eq("tile", tile)).take(2000)).map(shown(namesFor(ctx)))),
 });
 
 /** The newest finds anywhere, for the lights on the globe. */
 export const latest = query({
   args: {},
-  handler: async (ctx) => (await ctx.db.query("finds").order("desc").take(400)).map(shown),
+  handler: async (ctx) => Promise.all((await ctx.db.query("finds").order("desc").take(400)).map(shown(namesFor(ctx)))),
 });
 
 /** The visitor's own logbook, newest first. */
@@ -178,9 +181,10 @@ export const logbook = query({
     if (!me) return [];
     const rows = await ctx.db.query("visits").withIndex("by_explorer", (q) => q.eq("explorer", me._id)).collect();
     const out = [];
+    const show = shown(namesFor(ctx));
     for (const r of rows.sort((a, b) => b._creationTime - a._creationTime).slice(0, 200)) {
       const f = await ctx.db.get(r.find);
-      if (f) out.push({ ...shown(f), first: r.first });
+      if (f) out.push({ ...(await show(f)), first: r.first });
     }
     return out;
   },

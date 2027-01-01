@@ -61,6 +61,15 @@ const pb = (await db.query(api.fog.block, { block: s.block }))!;
 check("the fog rolled back around the find", getBit(new Uint8Array(pb.bits), s.i));
 const log = await db.query(api.fog.logbook, { key });
 check("it is in your logbook", log.length === 1 && log[0].q === place.q && log[0].first === r1.first);
+// Names.
+const mine = `Ana ${Math.random().toString(36).slice(2, 8)}`;
+await db.mutation(api.names.rename, { key, name: `  ${mine} ` });
+const renamed = [(await db.query(api.fog.block, { block: here.block }))!.people.find((p) => p.id === me.id)?.nick, (await db.query(api.fog.lanterns, {})).find((l) => l.id === me.id)?.nick];
+if (r1.first) renamed.push((await db.query(api.fog.findsIn, { tile: place.tile })).find((f) => f.q === place.q)?.nick);
+check("a new name shows on squares, finds and lanterns from before", renamed.every((x) => x === mine));
+check("nobody else can take it", (await refused(db.mutation(api.names.rename, { key: other, name: mine.toUpperCase() }))).includes("already has"));
+const no = await Promise.all(["x", "a".repeat(21), "<b>hi</b>", "You", "f u c k", "sh1t"].map((name) => refused(db.mutation(api.names.rename, { key: other, name }))));
+check("refuses names that are rude, empty, too long or code", no.every((x) => x !== ""));
 await wait(50);
 const all = JSON.stringify([await db.query(api.fog.latest, {}), await db.query(api.fog.lanterns, {}), find, log, pb.people]);
 check("nobody's secret key leaks", !all.includes(key) && !all.includes(other));

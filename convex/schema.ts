@@ -36,6 +36,12 @@ export default defineSchema({
   visits: defineTable({ explorer: v.id("explorers"), q: v.number(), find: v.id("finds"), first: v.boolean() })
     .index("by_explorer", ["explorer", "q"]),
 
+  // Names people chose for themselves. Kept apart from `explorers`, which changes all the time,
+  // so reading a name doesn't make every open page reload. `plain` is for spotting the same name twice.
+  names: defineTable({ explorer: v.id("explorers"), nick: v.string(), plain: v.string(), at: v.number() })
+    .index("by_explorer", ["explorer"])
+    .index("by_plain", ["plain"]),
+
   // `key` is the visitor's secret, kept in their browser. It never leaves the server.
   explorers: defineTable({
     key: v.string(),
