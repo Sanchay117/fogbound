@@ -2,6 +2,9 @@
 
 The whole Earth starts under fog, and everyone online shares the same planet. Drop through the fog onto the real place, follow the glints, and be the first to find what is hidden there.
 
+## Jan 1, 2027, 4:15 pm IST: Sentry connected
+- The game now reports to a real Sentry project. A test crash in the running game was sent and accepted.
+
 ## Jan 1, 2027, 3:54 pm IST: a fair planet, and six new things to do on it
 - **You can't pick untouched ground any more.** A drop is random. You can only choose a place somebody has already found, or go to another person.
 - **Nobody can take a continent.** One person gets at most ten new discoveries a day in any one ten-degree region, and the Convex function enforces it. Before this, one person could have taken all 1,394 places in India in an afternoon. Visiting places others found is never limited.
@@ -47,4 +50,4 @@ The first version had squares 111 km wide and let you name them. It was pretty, 
 - Names are checked against a list of English swear words only.
 
 ## Not done yet
-- Connecting a real Sentry project, hosting, and a test on a real phone.
+- Hosting, and a test on a real phone.
