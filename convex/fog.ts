@@ -2,7 +2,8 @@ import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { namesFor } from "./names.ts";
-import { BANDS, CELLS, PER_BLOCK, bandEnd, bandOf, bandStart, getBit, km, setBit, squareCentre, squaresNear } from "../shared/grid.ts";
+import { BANDS, CELLS, PER_BLOCK, bandEnd, bandOf, bandStart, getBit, km, setBit, squareCentre, squaresNear, tileAt } from "../shared/grid.ts";
+import { ENOUGH, FINDS_PER_REGION, SQUARES_PER_REGION } from "../shared/rules.ts";
 import { nickname } from "./words.ts";
 
 const BURST = 400; // small squares a visitor can clear straight away
@@ -16,6 +17,10 @@ export const need = async (ctx: MutationCtx, key: string) => {
   const me = await ctx.db.query("explorers").withIndex("by_key", (q) => q.eq("key", key)).unique();
   if (!me) throw new ConvexError("Say hello first.");
   return me;
+};
+const taken = (me: Doc<"explorers">, now: number) => {
+  const day = Math.floor(now / 86_400_000);
+  return me.today?.day === day ? me.today : { day, finds: {}, squares: {} };
 };
 const onEarth = (lat: number, lon: number) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 
@@ -97,8 +102,11 @@ export const clear = mutation({
       const c = squareCentre(at.block, at.i);
       return km(a.lat, a.lon, c.lat, c.lon) <= REACH_KM ? [at] : [];
     });
-    const fresh = await open(ctx, me, wanted, Math.floor(allowance));
-    await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, allowance: allowance - fresh, allowanceAt: now, squares: me.squares + fresh });
+    const t = taken(me, now);
+    const region = String(tileAt(a.lat, a.lon));
+    const had = t.squares[region] ?? 0;
+    const fresh = await open(ctx, me, wanted, Math.min(Math.floor(allowance), Math.max(0, SQUARES_PER_REGION - had)));
+    await ctx.db.patch(me._id, { lat: a.lat, lon: a.lon, seenAt: now, allowance: allowance - fresh, allowanceAt: now, squares: me.squares + fresh, today: { ...t, squares: { ...t.squares, [region]: had + fresh } } });
     return fresh;
   },
 });
@@ -123,11 +131,14 @@ export const discover = mutation({
       return { first: false, again: false, nick: await namesFor(ctx)(old.explorer, old.nick), visitors: old.visitors + 1 };
     }
     const { q, tile, name, kind, lat, lon, wonder, roll } = place;
+    const t = taken(me, now);
+    const had = t.finds[tile] ?? 0;
+    if (had >= FINDS_PER_REGION) throw new ConvexError(ENOUGH);
     const find = await ctx.db.insert("finds", { q, tile, name, kind, lat, lon, wonder, explorer: me._id, nick: me.nick, visitors: 1 });
     await ctx.db.insert("visits", { explorer: me._id, q, find, first: true });
     const around = squaresNear(lat, lon, Math.min(45, roll));
     const fresh = await open(ctx, me, around, around.length, new Map([[Math.min(BANDS - 1, Math.max(0, Math.floor((lat + 90) / 10))), 1]]));
-    await ctx.db.patch(me._id, { squares: me.squares + fresh });
+    await ctx.db.patch(me._id, { squares: me.squares + fresh, today: { ...t, finds: { ...t.finds, [tile]: had + 1 } } });
     return { first: true, again: false, nick: me.nick, visitors: 1 };
   },
 });

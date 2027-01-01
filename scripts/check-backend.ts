@@ -2,6 +2,7 @@
 import { ConvexHttpClient } from "convex/browser";
 import { readFileSync } from "node:fs";
 import { api } from "../convex/_generated/api.js";
+import { ENOUGH, FINDS_PER_REGION } from "../shared/rules.ts";
 import { PER_BLOCK, bandOf, bandStart, getBit, km, squareAt, squaresNear } from "../shared/grid.ts";
 
 const url = /VITE_CONVEX_URL=(\S+)/.exec(readFileSync(new URL("../.env.local", import.meta.url), "utf8"))![1];
@@ -61,6 +62,23 @@ const pb = (await db.query(api.fog.block, { block: s.block }))!;
 check("the fog rolled back around the find", getBit(new Uint8Array(pb.bits), s.i));
 const log = await db.query(api.fog.logbook, { key });
 check("it is in your logbook", log.length === 1 && log[0].q === place.q && log[0].first === r1.first);
+// One person can't take a whole region. Uses a visitor of its own, in the busiest region there is.
+const greedy = crypto.randomUUID();
+await db.mutation(api.fog.hello, { key: greedy });
+const count = new Map<number, number>();
+for (const p of places) count.set(p.tile, (count.get(p.tile) ?? 0) + 1);
+const busy = [...count].sort((x, y) => y[1] - x[1])[0][0];
+const known = new Set((await db.query(api.fog.findsIn, { tile: busy })).map((f) => f.q));
+const open = places.filter((p) => p.tile === busy && !known.has(p.q)).slice(0, FINDS_PER_REGION + 1);
+const said: string[] = [];
+for (const p of open) {
+  said.push(await refused(db.mutation(api.fog.discover, { key: greedy, q: p.q, lat: p.lat, lon: p.lon })));
+  await wait(2050);
+}
+check(`${FINDS_PER_REGION} discoveries in one region in a day, and not one more`, said.slice(0, -1).every((x) => x === "") && said.at(-1) === ENOUGH);
+const away = places.find((p) => p.tile !== busy && km(p.lat, p.lon, open[0].lat, open[0].lon) > 3000)!;
+check("but they can carry on somewhere else", (await refused(db.mutation(api.fog.discover, { key: greedy, q: away.q, lat: away.lat, lon: away.lon }))) === "");
+
 // Names.
 const mine = `Ana ${Math.random().toString(36).slice(2, 8)}`;
 await db.mutation(api.names.rename, { key, name: `  ${mine} ` });

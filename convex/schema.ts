@@ -54,6 +54,8 @@ export default defineSchema({
     foundAt: v.number(),
     allowance: v.number(),
     allowanceAt: v.number(),
+    // What they have taken today, region by region. Starts again at midnight UTC.
+    today: v.optional(v.object({ day: v.number(), finds: v.record(v.string(), v.number()), squares: v.record(v.string(), v.number()) })),
   })
     .index("by_key", ["key"])
     .index("by_seen", ["seenAt"]),
